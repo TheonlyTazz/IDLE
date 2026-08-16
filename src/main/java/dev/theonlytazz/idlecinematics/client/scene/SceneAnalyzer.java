@@ -5,6 +5,8 @@ import dev.theonlytazz.idlecinematics.api.CinematicSubject;
 import dev.theonlytazz.idlecinematics.client.shots.SubjectSelector;
 import dev.theonlytazz.idlecinematics.api.CinematicLandmark;
 import dev.theonlytazz.idlecinematics.client.landmark.LandmarkScanner;
+import dev.theonlytazz.idlecinematics.api.CinematicStructure;
+import dev.theonlytazz.idlecinematics.client.structure.StructureSyncClient;
 import dev.theonlytazz.idlecinematics.platform.ClientWorldAdapter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -79,9 +81,13 @@ public final class SceneAnalyzer {
         int light = minecraft.level.getMaxLocalRawBrightness(BlockPos.containing(focus));
         List<CinematicLandmark> landmarks = landmarkScanner.scan(minecraft.level, focus);
         Optional<CinematicLandmark> selectedLandmark = landmarks.stream().findFirst();
+        List<CinematicStructure> structures = StructureSyncClient.structures(minecraft);
+        Optional<CinematicStructure> selectedStructure = structures.stream().max(java.util.Comparator.comparingDouble(
+                structure -> structure.score() / (1.0 + structure.focus().distanceTo(focus) / 128.0)));
         return new CinematicContext(player, dimension, dayPhase, enclosed, openSky, weather, fluid, light,
                 renderDistance, ceiling.distance(), floor.distance(), directions, subjects, selectedEntity,
-                Optional.of(terrain), openSky ? Optional.of(celestial) : Optional.empty(), landmarks, selectedLandmark);
+                Optional.of(terrain), openSky ? Optional.of(celestial) : Optional.empty(), landmarks, selectedLandmark,
+                structures, selectedStructure);
     }
 
     public Optional<CinematicSubject> updateEntitySubject(Minecraft minecraft, CinematicSubject subject) {

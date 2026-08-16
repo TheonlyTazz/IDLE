@@ -52,6 +52,15 @@ public final class BuiltInPresets {
         presets.add(preset("landmark_crane", "landmark", tags("environment", "landmark", "wide"), landmarkWide(),
                 Motion.LANDMARK_CRANE, TransitionSpec.damped(0.8), landmarkSafety()));
 
+        presets.add(preset("structure_perimeter", "structure", tags("environment", "structure"), structure(),
+                Motion.STRUCTURE_ORBIT, TransitionSpec.continueOrbit(), structureSafety()));
+        presets.add(preset("structure_flyby", "structure", tags("environment", "structure"), structureTag("flyby", "orbit"),
+                Motion.STRUCTURE_FLYBY, TransitionSpec.matchMove(), structureSafety()));
+        presets.add(preset("structure_swirl", "structure", tags("environment", "structure"), structureTag("swirl"),
+                Motion.STRUCTURE_SWIRL, TransitionSpec.continueOrbit(), structureSafety()));
+        presets.add(preset("structure_flythrough", "structure", tags("environment", "structure", "structure_flythrough"),
+                structureTag("flythrough"), Motion.STRUCTURE_FLYTHROUGH, TransitionSpec.matchMove(), structureSafety()));
+
         presets.add(preset("cave_passage", "cave", tags("player", "cave", "close"), cave(), Motion.EXPEDITION, TransitionSpec.damped(0.45), SafetyPolicy.cave()));
         presets.add(preset("cave_wall_detail", "cave", tags("environment", "cave", "close"), cave(), Motion.ISOMETRIC_HOLD, TransitionSpec.damped(0.4), SafetyPolicy.cave()));
         presets.add(preset("cave_close_portrait", "cave", tags("player", "cave", "close"), cave(), Motion.TIGHT_ORBIT, TransitionSpec.damped(0.35), SafetyPolicy.cave()));
@@ -88,10 +97,16 @@ public final class BuiltInPresets {
     private static ToDoubleFunction<CinematicContext> low() { return context -> context.floorDrop() < 2.5 && context.mostOpenDirection().filter(probe -> probe.cameraClearance() >= 4.0).isPresent() ? 1.3 : 0.0; }
     private static ToDoubleFunction<CinematicContext> landmark() { return context -> context.selectedLandmark().map(value -> value.score()).orElse(0.0); }
     private static ToDoubleFunction<CinematicContext> landmarkWide() { return context -> context.selectedLandmark().filter(value -> value.radius() >= 3.0).map(value -> value.score() * 0.9).orElse(0.0); }
+    private static ToDoubleFunction<CinematicContext> structure() { return context -> context.selectedStructure().map(value -> value.score()).orElse(0.0); }
+    private static ToDoubleFunction<CinematicContext> structureTag(String... tags) {
+        return context -> context.selectedStructure().filter(value -> java.util.Arrays.stream(tags).anyMatch(value.tags()::contains))
+                .map(value -> value.score() * 1.15).orElse(0.0);
+    }
     private static ToDoubleFunction<CinematicContext> dimension(CinematicContext.DimensionKind kind) { return context -> context.dimension() == kind ? 2.3 : 0.0; }
     private static Set<String> tags(String... tags) { return Set.of(tags); }
     private static SafetyPolicy dimensionSafety(double maximum) { return new SafetyPolicy(1.1, maximum, -76, 76, 0.22, SafetyPolicy.FluidPolicy.REJECT, 0.12); }
     private static SafetyPolicy landmarkSafety() { return new SafetyPolicy(1.5, 18.0, -70, 76, 0.28, SafetyPolicy.FluidPolicy.ALLOW_WATER, 0.2); }
+    private static SafetyPolicy structureSafety() { return new SafetyPolicy(2.0, 96.0, -76, 78, 0.32, SafetyPolicy.FluidPolicy.ALLOW_ALL, 0.5); }
 
     private record BuiltIn(NamespacedId id, String pool, Set<String> tags, ToDoubleFunction<CinematicContext> scorer,
                            Motion motion, TransitionSpec transition, SafetyPolicy safety) implements CinematicPreset {
@@ -99,6 +114,7 @@ public final class BuiltInPresets {
         @Override public CinematicSubject selectSubject(CinematicContext context, RandomGenerator random) {
             if (tags.contains("entity")) return context.selectedSubject().orElse(context.player());
             if (tags.contains("landmark")) return context.selectedLandmark().map(dev.theonlytazz.idlecinematics.api.CinematicLandmark::subject).orElse(context.player());
+            if (tags.contains("structure")) return context.selectedStructure().map(dev.theonlytazz.idlecinematics.api.CinematicStructure::subject).orElse(context.player());
             if (tags.contains("celestial")) return context.celestialTarget().orElse(context.player());
             if (tags.contains("environment")) return context.terrainTarget().orElse(context.player());
             return context.player();
@@ -106,13 +122,17 @@ public final class BuiltInPresets {
         @Override public CameraMotion createMotion(CinematicContext context, CinematicSubject subject, RandomGenerator random) {
             return motion.create(context, subject, random);
         }
-        @Override public DurationRange duration() { return tags.contains("cave") ? new DurationRange(4.5, 7.0) : new DurationRange(6.0, 12.0); }
+        @Override public DurationRange duration() {
+            if (tags.contains("structure")) return new DurationRange(10.0, 16.0);
+            return tags.contains("cave") ? new DurationRange(4.5, 7.0) : new DurationRange(6.0, 12.0);
+        }
     }
 
     private enum Motion {
         ORBIT, TIGHT_ORBIT, CROWN_ORBIT, BREATHING_ORBIT, HELICAL_PORTRAIT, ISOMETRIC_HOLD,
         HERO_SWEEP, FIGURE_EIGHT, CRANE, PARALLAX, EXPEDITION, TERRAIN_SCOUT, TWO_SHOT, CELESTIAL,
-        LANDMARK_ORBIT, LANDMARK_REVEAL, LANDMARK_CRANE;
+        LANDMARK_ORBIT, LANDMARK_REVEAL, LANDMARK_CRANE,
+        STRUCTURE_ORBIT, STRUCTURE_FLYBY, STRUCTURE_SWIRL, STRUCTURE_FLYTHROUGH;
 
         CameraMotion create(CinematicContext context, CinematicSubject subject, RandomGenerator random) {
             double seedAngle = random.nextDouble(360.0);
@@ -144,6 +164,10 @@ public final class BuiltInPresets {
                     case LANDMARK_ORBIT -> { angle = seedAngle + elapsed * 7.0; distance = landmarkDistance(subject, 1.25); elevation = 18.0; yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
                     case LANDMARK_REVEAL -> { angle = seedAngle + p * 32.0; distance = landmarkDistance(subject, 1.55) - p * 1.25; elevation = 9.0 + p * 13.0; lateral = (p - 0.5) * 1.5; }
                     case LANDMARK_CRANE -> { angle = seedAngle + p * 18.0; distance = landmarkDistance(subject, 1.7); elevation = 4.0 + p * 38.0; vertical = p * Math.min(3.0, subject.size() * 0.25); }
+                    case STRUCTURE_ORBIT -> { angle = seedAngle + elapsed * 4.0; distance = structureDistance(subject, 1.0); elevation = 18.0; yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
+                    case STRUCTURE_FLYBY -> { angle = subjectAngle(context, subject) + 180.0 + (p - 0.5) * 18.0; distance = structureDistance(subject, 1.15); elevation = 13.0; lateral = (p - 0.5) * Math.min(30.0, subject.size() * 0.65); }
+                    case STRUCTURE_SWIRL -> { angle = seedAngle + p * 240.0; distance = structureDistance(subject, 1.05); elevation = 5.0 + p * 42.0; vertical = Math.sin(p * Math.PI) * Math.min(8.0, subject.size() * 0.15); yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
+                    case STRUCTURE_FLYTHROUGH -> { angle = subjectAngle(context, subject) + (p < 0.5 ? 0.0 : 180.0); distance = Math.max(2.0, Math.abs(p - 0.5) * Math.min(70.0, subject.size() * 1.3)); elevation = 2.0; }
                     default -> throw new IllegalStateException("Unknown motion " + this);
                 }
                 Vec3 anchor = this == TWO_SHOT ? player.lerp(subjectFocus, 0.5) : (tagsEnvironment(this) ? player : subjectFocus);
@@ -156,6 +180,13 @@ public final class BuiltInPresets {
         private static boolean tagsEnvironment(Motion motion) { return motion == PARALLAX || motion == TERRAIN_SCOUT || motion == CELESTIAL; }
         private static double landmarkDistance(CinematicSubject subject, double scale) {
             return Math.max(4.5, Math.min(16.0, subject.size() * 0.5 * scale + 3.0));
+        }
+        private static double structureDistance(CinematicSubject subject, double scale) {
+            return Math.max(10.0, Math.min(90.0, subject.size() * 0.62 * scale + 6.0));
+        }
+        private static double subjectAngle(CinematicContext context, CinematicSubject subject) {
+            Vec3 direction = context.player().focus().subtract(subject.focus());
+            return Math.toDegrees(Math.atan2(direction.z, direction.x));
         }
         private static double directionAngle(CinematicContext context) {
             Vec3 direction = context.mostOpenDirection().map(CinematicContext.DirectionalProbe::direction).orElse(new Vec3(1, 0, 0));

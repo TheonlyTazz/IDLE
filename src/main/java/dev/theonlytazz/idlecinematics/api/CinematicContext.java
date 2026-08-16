@@ -23,7 +23,9 @@ public record CinematicContext(
         Optional<CinematicSubject> terrainTarget,
         Optional<CinematicSubject> celestialTarget,
         List<CinematicLandmark> nearbyLandmarks,
-        Optional<CinematicLandmark> selectedLandmark) {
+        Optional<CinematicLandmark> selectedLandmark,
+        List<CinematicStructure> nearbyStructures,
+        Optional<CinematicStructure> selectedStructure) {
 
     public CinematicContext {
         Objects.requireNonNull(player, "player");
@@ -38,6 +40,8 @@ public record CinematicContext(
         celestialTarget = Objects.requireNonNull(celestialTarget, "celestialTarget");
         nearbyLandmarks = List.copyOf(nearbyLandmarks);
         selectedLandmark = Objects.requireNonNull(selectedLandmark, "selectedLandmark");
+        nearbyStructures = List.copyOf(nearbyStructures);
+        selectedStructure = Objects.requireNonNull(selectedStructure, "selectedStructure");
         lightLevel = Math.max(0, Math.min(15, lightLevel));
         effectiveRenderDistance = Math.max(2, effectiveRenderDistance);
     }
@@ -51,7 +55,20 @@ public record CinematicContext(
                             Optional<CinematicSubject> celestialTarget) {
         this(player, dimension, dayPhase, enclosed, openSky, weather, fluidState, lightLevel,
                 effectiveRenderDistance, ceilingClearance, floorDrop, directions, nearbySubjects, selectedSubject,
-                terrainTarget, celestialTarget, List.of(), Optional.empty());
+                terrainTarget, celestialTarget, List.of(), Optional.empty(), List.of(), Optional.empty());
+    }
+
+    /** Source-compatible API-v1 constructor for presets that consume landmarks but not structures. */
+    public CinematicContext(CinematicSubject player, DimensionKind dimension, DayPhase dayPhase, boolean enclosed,
+                            boolean openSky, Weather weather, FluidState fluidState, int lightLevel,
+                            int effectiveRenderDistance, double ceilingClearance, double floorDrop,
+                            List<DirectionalProbe> directions, List<CinematicSubject> nearbySubjects,
+                            Optional<CinematicSubject> selectedSubject, Optional<CinematicSubject> terrainTarget,
+                            Optional<CinematicSubject> celestialTarget, List<CinematicLandmark> nearbyLandmarks,
+                            Optional<CinematicLandmark> selectedLandmark) {
+        this(player, dimension, dayPhase, enclosed, openSky, weather, fluidState, lightLevel,
+                effectiveRenderDistance, ceilingClearance, floorDrop, directions, nearbySubjects, selectedSubject,
+                terrainTarget, celestialTarget, nearbyLandmarks, selectedLandmark, List.of(), Optional.empty());
     }
 
     public boolean openArea() { return directions.stream().filter(probe -> probe.openDistance() >= 11.9).count() >= 4; }
