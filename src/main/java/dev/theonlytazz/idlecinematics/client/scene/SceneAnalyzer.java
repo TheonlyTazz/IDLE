@@ -83,7 +83,8 @@ public final class SceneAnalyzer {
         Optional<CinematicLandmark> selectedLandmark = landmarks.stream().findFirst();
         List<CinematicStructure> structures = StructureSyncClient.structures(minecraft);
         Optional<CinematicStructure> selectedStructure = structures.stream().max(java.util.Comparator.comparingDouble(
-                structure -> structure.score() / (1.0 + structure.focus().distanceTo(focus) / 128.0)));
+                structure -> structure.score() / (1.0 + structure.focus().distanceTo(focus) / 128.0)))
+                .map(structure -> StructureSyncClient.planRoute(minecraft, structure));
         return new CinematicContext(player, dimension, dayPhase, enclosed, openSky, weather, fluid, light,
                 renderDistance, ceiling.distance(), floor.distance(), directions, subjects, selectedEntity,
                 Optional.of(terrain), openSky ? Optional.of(celestial) : Optional.empty(), landmarks, selectedLandmark,

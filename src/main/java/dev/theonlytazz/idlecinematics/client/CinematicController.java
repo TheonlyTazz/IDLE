@@ -118,7 +118,7 @@ public final class CinematicController {
             if (shotTick * TICK_SECONDS >= transition.durationSeconds()) transitionOrigin = null;
         }
         semanticState = damping.update(desired, transition, TICK_SECONDS);
-        Vec3 resolved = semanticState.resolvePosition(ClientConfig.CAMERA_DISTANCE.getAsDouble());
+        Vec3 resolved = semanticState.resolvePosition(distanceScale(plan));
         double subjectClearance = subjectClearance(plan, semanticState.focus(), resolved);
         CameraVolumeCollision.Result safe = collision(minecraft, semanticState.focus(), resolved,
                 plan.safety().collisionRadius(), subjectClearance);
@@ -154,7 +154,7 @@ public final class CinematicController {
     private boolean validPlan(Minecraft minecraft, ShotPlan candidate) {
         for (double sample : new double[]{0.0, 0.5, 1.0}) {
             CinematicRigState rig = constrain(candidate.motion().sample(sample, sample * candidate.durationTicks() * TICK_SECONDS), candidate.safety());
-            Vec3 position = rig.resolvePosition(ClientConfig.CAMERA_DISTANCE.getAsDouble());
+            Vec3 position = rig.resolvePosition(distanceScale(candidate));
             double subjectClearance = subjectClearance(candidate, rig.focus(), position);
             CameraVolumeCollision.Result result = collision(minecraft, rig.focus(), position,
                     candidate.safety().collisionRadius(), subjectClearance);
@@ -193,6 +193,10 @@ public final class CinematicController {
         double subjectRadius = shot.subject().size() * 0.5;
         return Math.min(subjectRadius + COLLISION_MARGIN,
                 Math.max(0.0, distance - shot.safety().minimumDistance()));
+    }
+
+    private static double distanceScale(ShotPlan shot) {
+        return shot.preset().tags().contains("structure_flythrough") ? 1.0 : ClientConfig.CAMERA_DISTANCE.getAsDouble();
     }
 
     private static Vec3 clearancePoint(Vec3 focus, Vec3 camera, double clearance) {

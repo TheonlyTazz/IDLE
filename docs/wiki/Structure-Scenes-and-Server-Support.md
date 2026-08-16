@@ -25,7 +25,8 @@ The server:
 - never calls a structure-locate command or generates a chunk;
 - caps the requested radius at 12 chunks;
 - caps each response at 64 unique structure starts;
-- sends the structure registry ID, dimension, and integer bounding box only.
+- sends the structure registry ID, dimension, overall bounds, and at most 64 generated-piece bounds/orientations
+  per structure.
 
 The client discards snapshots from another dimension. Scene analysis converts recognized entries into immutable
 `CinematicStructure` subjects only when selecting a new shot; it does not scan or exchange packets every frame.
@@ -35,11 +36,14 @@ The client discards snapshots from another dimension. Scene analysis converts re
 - **Structure Perimeter** circles the full server-supplied bounds.
 - **Structure Flyby** tracks across villages and other broad silhouettes.
 - **Structure Swirl** combines an orbit and crane movement for tall subjects such as End cities.
-- **Structure Flythrough** attempts a centerline pass for corridor-like definitions.
+- **Structure Flythrough** builds an adjacency graph from generated pieces, finds camera-sized air points, validates
+  every connecting segment in loaded client chunks, and follows the best safe multi-piece route. Villages can use
+  this for a street/compound pass; fortresses and strongholds can use connected corridors.
 
 Every motion samples the normal semantic rig. Start, midpoint, and endpoint camera-volume collision and visibility
-checks still apply. A flythrough that cannot preserve a safe path is rejected, after which IDLE tries another scene
-and ultimately uses its guaranteed close fallback.
+checks still apply in addition to the full route validation. Because generated layouts and loaded sections differ,
+a structure can legitimately have no safe interior route. In that case Flythrough is ineligible and IDLE chooses an
+exterior perimeter, flyby, or swirl instead.
 
 All structure scenes appear in the searchable Cinematic Scenes list and can be toggled individually or by category.
 While connected to a server without the channel, the category explicitly reports that server support is unavailable.
