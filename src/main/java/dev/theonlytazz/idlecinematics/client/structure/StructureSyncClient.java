@@ -55,8 +55,11 @@ public final class StructureSyncClient {
 
     public static CinematicStructure planRoute(Minecraft minecraft, CinematicStructure structure) {
         if (minecraft.level == null || !structure.tags().contains("flythrough")) return structure;
+        boolean interiorRoute = structure.tags().contains("interior_route");
         List<Vec3> route = StructurePathPlanner.plan(structure,
-                point -> clearPoint(minecraft, point), (start, end) -> clearSegment(minecraft, start, end));
+                point -> clearPoint(minecraft, point) && (!interiorRoute || hasFloor(minecraft, point)),
+                (start, end) -> clearSegment(minecraft, start, end),
+                interiorRoute ? StructurePathPlanner.Options.interior() : StructurePathPlanner.Options.standard());
         return structure.withRoute(route);
     }
 
@@ -84,5 +87,11 @@ public final class StructureSyncClient {
             if (!clearPoint(minecraft, start.lerp(end, index / (double) samples))) return false;
         }
         return true;
+    }
+
+    private static boolean hasFloor(Minecraft minecraft, Vec3 point) {
+        if (minecraft.level == null) return false;
+        net.minecraft.core.BlockPos floor = net.minecraft.core.BlockPos.containing(point.x, point.y - 1.65, point.z);
+        return !minecraft.level.getBlockState(floor).getCollisionShape(minecraft.level, floor).isEmpty();
     }
 }

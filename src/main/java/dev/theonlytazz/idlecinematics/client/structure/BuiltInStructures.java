@@ -21,7 +21,8 @@ final class BuiltInStructures {
                 CinematicStructureDefinition.builder("idlecinematics:ocean_monument")
                         .structure("minecraft:monument").score(1.8).focusHeight(0.55).tags("orbit", "water").build(),
                 CinematicStructureDefinition.builder("idlecinematics:ancient_city")
-                        .structure("minecraft:ancient_city").score(1.9).focusHeight(0.58).tags("cave", "flythrough").build(),
+                        .structure("minecraft:ancient_city").score(1.9).focusHeight(0.42)
+                        .tags("cave", "flythrough", "interior_route").build(),
                 CinematicStructureDefinition.builder("idlecinematics:stronghold")
                         .structure("minecraft:stronghold").score(1.5).tags("cave", "flythrough").build(),
                 CinematicStructureDefinition.builder("idlecinematics:trial_chambers")
