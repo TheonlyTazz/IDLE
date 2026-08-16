@@ -32,7 +32,7 @@ public final class PresetPreferences {
         return !disabled.contains(id) && (legacyNewMotionsEnabled || !LEGACY_NEW_PRESETS.contains(id));
     }
 
-    /** Landmark scenes have their own per-scene switches and are not owned by a legacy pool toggle. */
+    /** Compatibility-driven scenes have per-scene switches; structure scenes otherwise follow the landscape pool. */
     public static boolean isPoolEnabled(String pool, boolean playerEnabled, boolean landscapeEnabled,
                                         boolean entityEnabled, boolean celestialEnabled) {
         return switch (pool) {

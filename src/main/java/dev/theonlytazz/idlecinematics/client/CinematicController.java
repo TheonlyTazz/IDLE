@@ -187,7 +187,8 @@ public final class CinematicController {
     }
 
     private static double subjectClearance(ShotPlan shot, Vec3 focus, Vec3 camera) {
-        if (!shot.preset().tags().contains("landmark")) return 0.0;
+        if (!shot.preset().tags().contains("landmark")
+                && (!shot.preset().tags().contains("structure") || shot.preset().tags().contains("structure_flythrough"))) return 0.0;
         double distance = focus.distanceTo(camera);
         double subjectRadius = shot.subject().size() * 0.5;
         return Math.min(subjectRadius + COLLISION_MARGIN,
@@ -271,6 +272,8 @@ public final class CinematicController {
                 + String.format(java.util.Locale.ROOT, "%.1fm", semanticState.distance()) + (collided ? " | collision" : "")
                 + " | " + (plan.preset().tags().contains("landmark")
                         ? context.selectedLandmark().map(landmark -> landmark.typeId().toString()).orElse("landmark")
+                        : plan.preset().tags().contains("structure")
+                        ? context.selectedStructure().map(structure -> structure.structureId() + " via server").orElse("structure")
                         : context.enclosed() ? "cave" : context.dimension().name().toLowerCase());
     }
     public boolean requiresPlayer() { return plan != null && (plan.subject().type() == CinematicSubject.Type.PLAYER || plan.preset().tags().contains("player")); }

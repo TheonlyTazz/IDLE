@@ -2,6 +2,7 @@ package dev.theonlytazz.idlecinematics.client;
 
 import dev.theonlytazz.idlecinematics.api.CinematicPreset;
 import dev.theonlytazz.idlecinematics.client.shots.ShotRegistry;
+import dev.theonlytazz.idlecinematics.client.structure.StructureSyncClient;
 import dev.theonlytazz.idlecinematics.config.ClientSettingsDraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -141,13 +142,18 @@ public final class SceneSelectionScreen extends Screen implements IdleSettingsVi
 
     private final class CategoryEntry extends SceneEntry {
         private final Component name;
+        private final boolean structure;
 
         private CategoryEntry(String pool) {
             name = Component.translatable("idlecinematics.settings.scene_group", titleCase(pool));
+            structure = pool.equals("structure");
         }
 
         @Override public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovering, float partialTick) {
-            graphics.centeredText(font, name, getContentXMiddle(), getContentYMiddle() - 4, 0xFFFFFFFF);
+            Component label = structure && minecraft.getConnection() != null && !StructureSyncClient.serverSupported()
+                    ? Component.translatable("idlecinematics.settings.structure_server_unavailable") : name;
+            graphics.centeredText(font, label, getContentXMiddle(), getContentYMiddle() - 4,
+                    structure && !StructureSyncClient.serverSupported() ? 0xFFAAAAAA : 0xFFFFFFFF);
         }
 
         @Override public List<? extends GuiEventListener> children() { return List.of(); }
