@@ -59,7 +59,7 @@ public final class BuiltInPresets {
         presets.add(preset("structure_swirl", "structure", tags("environment", "structure"), structureTag("swirl"),
                 Motion.STRUCTURE_SWIRL, TransitionSpec.continueOrbit(), structureSafety()));
         presets.add(preset("structure_flythrough", "structure", tags("environment", "structure", "structure_flythrough"),
-                structureFlythrough(), Motion.STRUCTURE_FLYTHROUGH, TransitionSpec.matchMove(), structureFlythroughSafety()));
+                structureTag("flythrough"), Motion.STRUCTURE_FLYTHROUGH, TransitionSpec.matchMove(), structureSafety()));
 
         presets.add(preset("cave_passage", "cave", tags("player", "cave", "close"), cave(), Motion.EXPEDITION, TransitionSpec.damped(0.45), SafetyPolicy.cave()));
         presets.add(preset("cave_wall_detail", "cave", tags("environment", "cave", "close"), cave(), Motion.ISOMETRIC_HOLD, TransitionSpec.damped(0.4), SafetyPolicy.cave()));
@@ -102,16 +102,11 @@ public final class BuiltInPresets {
         return context -> context.selectedStructure().filter(value -> java.util.Arrays.stream(tags).anyMatch(value.tags()::contains))
                 .map(value -> value.score() * 1.15).orElse(0.0);
     }
-    private static ToDoubleFunction<CinematicContext> structureFlythrough() {
-        return context -> context.selectedStructure().filter(value -> value.tags().contains("flythrough") && value.route().size() >= 2)
-                .map(value -> value.score() * 1.2).orElse(0.0);
-    }
     private static ToDoubleFunction<CinematicContext> dimension(CinematicContext.DimensionKind kind) { return context -> context.dimension() == kind ? 2.3 : 0.0; }
     private static Set<String> tags(String... tags) { return Set.of(tags); }
     private static SafetyPolicy dimensionSafety(double maximum) { return new SafetyPolicy(1.1, maximum, -76, 76, 0.22, SafetyPolicy.FluidPolicy.REJECT, 0.12); }
     private static SafetyPolicy landmarkSafety() { return new SafetyPolicy(1.5, 18.0, -70, 76, 0.28, SafetyPolicy.FluidPolicy.ALLOW_WATER, 0.2); }
     private static SafetyPolicy structureSafety() { return new SafetyPolicy(2.0, 96.0, -76, 78, 0.32, SafetyPolicy.FluidPolicy.ALLOW_ALL, 0.5); }
-    private static SafetyPolicy structureFlythroughSafety() { return new SafetyPolicy(0.25, 1.0, -82, 82, 0.34, SafetyPolicy.FluidPolicy.REJECT, 0.25); }
 
     private record BuiltIn(NamespacedId id, String pool, Set<String> tags, ToDoubleFunction<CinematicContext> scorer,
                            Motion motion, TransitionSpec transition, SafetyPolicy safety) implements CinematicPreset {
@@ -150,8 +145,6 @@ public final class BuiltInPresets {
                 double elevation;
                 double lateral = 0.0;
                 double vertical = 0.0;
-                Vec3 explicitAnchor = null;
-                Vec3 explicitFocus = subjectFocus;
                 CinematicRigState.YawMode yawMode = CinematicRigState.YawMode.SHORTEST_PATH;
                 switch (this) {
                     case ORBIT -> { angle = seedAngle + elapsed * 10.0; distance = 5.4; elevation = 17.0; yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
@@ -174,18 +167,11 @@ public final class BuiltInPresets {
                     case STRUCTURE_ORBIT -> { angle = seedAngle + elapsed * 4.0; distance = structureDistance(subject, 1.0); elevation = 18.0; yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
                     case STRUCTURE_FLYBY -> { angle = subjectAngle(context, subject) + 180.0 + (p - 0.5) * 18.0; distance = structureDistance(subject, 1.15); elevation = 13.0; lateral = (p - 0.5) * Math.min(30.0, subject.size() * 0.65); }
                     case STRUCTURE_SWIRL -> { angle = seedAngle + p * 240.0; distance = structureDistance(subject, 1.05); elevation = 5.0 + p * 42.0; vertical = Math.sin(p * Math.PI) * Math.min(8.0, subject.size() * 0.15); yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
-                    case STRUCTURE_FLYTHROUGH -> {
-                        RouteSample route = sampleRoute(context, p);
-                        explicitAnchor = route.position(); explicitFocus = route.lookAt(); distance = 0.25;
-                        Vec3 backward = route.position().subtract(route.lookAt()).normalize();
-                        angle = Math.toDegrees(Math.atan2(backward.z, backward.x));
-                        elevation = Math.toDegrees(Math.asin(Math.max(-1.0, Math.min(1.0, backward.y))));
-                    }
+                    case STRUCTURE_FLYTHROUGH -> { angle = subjectAngle(context, subject) + (p < 0.5 ? 0.0 : 180.0); distance = Math.max(2.0, Math.abs(p - 0.5) * Math.min(70.0, subject.size() * 1.3)); elevation = 2.0; }
                     default -> throw new IllegalStateException("Unknown motion " + this);
                 }
-                Vec3 anchor = explicitAnchor != null ? explicitAnchor
-                        : this == TWO_SHOT ? player.lerp(subjectFocus, 0.5) : (tagsEnvironment(this) ? player : subjectFocus);
-                Vec3 focus = explicitFocus;
+                Vec3 anchor = this == TWO_SHOT ? player.lerp(subjectFocus, 0.5) : (tagsEnvironment(this) ? player : subjectFocus);
+                Vec3 focus = subjectFocus;
                 return new CinematicRigState(anchor, focus, distance, angle, elevation, lateral, vertical, 0.0,
                         OptionalDouble.empty(), subject, yawMode);
             };
@@ -202,36 +188,10 @@ public final class BuiltInPresets {
             Vec3 direction = context.player().focus().subtract(subject.focus());
             return Math.toDegrees(Math.atan2(direction.z, direction.x));
         }
-        private static RouteSample sampleRoute(CinematicContext context, double progress) {
-            List<Vec3> route = context.selectedStructure().map(dev.theonlytazz.idlecinematics.api.CinematicStructure::route)
-                    .orElse(List.of());
-            if (route.size() < 2) return new RouteSample(context.player().focus(), context.player().focus().add(0, 0, 1));
-            double total = 0.0;
-            for (int index = 1; index < route.size(); index++) total += route.get(index - 1).distanceTo(route.get(index));
-            Vec3 position = pointAt(route, total * progress);
-            double aheadDistance = Math.min(total, total * progress + 1.5);
-            Vec3 lookAt = pointAt(route, aheadDistance);
-            if (lookAt.distanceToSqr(position) < 1.0e-6) {
-                Vec3 direction = route.getLast().subtract(route.get(route.size() - 2)).normalize();
-                lookAt = position.add(direction.scale(1.5));
-            }
-            return new RouteSample(position, lookAt);
-        }
-        private static Vec3 pointAt(List<Vec3> route, double target) {
-            double cursor = Math.max(0.0, target);
-            for (int index = 1; index < route.size(); index++) {
-                Vec3 start = route.get(index - 1); Vec3 end = route.get(index);
-                double length = start.distanceTo(end);
-                if (cursor <= length || index == route.size() - 1) return start.lerp(end, length < 1.0e-8 ? 0.0 : Math.min(1.0, cursor / length));
-                cursor -= length;
-            }
-            return route.getLast();
-        }
         private static double directionAngle(CinematicContext context) {
             Vec3 direction = context.mostOpenDirection().map(CinematicContext.DirectionalProbe::direction).orElse(new Vec3(1, 0, 0));
             return Math.toDegrees(Math.atan2(direction.z, direction.x));
         }
         private static double clamp(double value) { return Math.max(0.0, Math.min(1.0, Double.isFinite(value) ? value : 0.0)); }
-        private record RouteSample(Vec3 position, Vec3 lookAt) {}
     }
 }

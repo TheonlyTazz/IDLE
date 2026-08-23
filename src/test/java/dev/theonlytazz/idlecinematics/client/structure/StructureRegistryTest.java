@@ -25,12 +25,12 @@ final class StructureRegistryTest {
         registry.register(CinematicStructureDefinition.builder("test:city").structure("minecraft:end_city")
                 .score(2.0).searchRadius(100.0).focusHeight(0.75).tags("swirl").build());
         var found = registry.detect(new NamespacedId("minecraft", "end_city"), 10, 20, 30, 29, 59, 49,
-                new Vec3(0, 30, 0), java.util.List.of());
+                new Vec3(0, 30, 0));
         assertEquals(1, found.size());
         assertEquals(new Vec3(20.0, 50.0, 40.0), found.getFirst().focus());
         assertTrue(found.getFirst().tags().contains("swirl"));
         assertTrue(registry.detect(new NamespacedId("minecraft", "end_city"), 500, 20, 500, 529, 59, 529,
-                Vec3.ZERO, java.util.List.of()).isEmpty());
+                Vec3.ZERO).isEmpty());
     }
 
     @Test void rejectsInvalidDefinitions() {

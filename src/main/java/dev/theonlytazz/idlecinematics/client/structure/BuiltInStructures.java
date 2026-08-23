@@ -10,8 +10,7 @@ final class BuiltInStructures {
         return List.of(
                 CinematicStructureDefinition.builder("idlecinematics:village")
                         .structures("minecraft:village_plains", "minecraft:village_desert", "minecraft:village_savanna",
-                                "minecraft:village_snowy", "minecraft:village_taiga").score(1.7)
-                        .tags("flyby", "swirl", "flythrough").build(),
+                                "minecraft:village_snowy", "minecraft:village_taiga").score(1.7).tags("flyby").build(),
                 CinematicStructureDefinition.builder("idlecinematics:nether_fortress")
                         .structure("minecraft:fortress").score(2.1).focusHeight(0.6).tags("nether", "flythrough").build(),
                 CinematicStructureDefinition.builder("idlecinematics:bastion")

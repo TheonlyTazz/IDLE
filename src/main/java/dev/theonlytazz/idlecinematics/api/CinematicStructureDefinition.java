@@ -35,14 +35,13 @@ public final class CinematicStructureDefinition {
     public double searchRadius() { return searchRadius; }
 
     public Optional<CinematicStructure> detect(NamespacedId structureId, int minX, int minY, int minZ,
-                                                int maxX, int maxY, int maxZ, Vec3 playerFocus,
-                                                java.util.List<CinematicStructurePiece> pieces) {
+                                                int maxX, int maxY, int maxZ, Vec3 playerFocus) {
         if (!structures.contains(structureId) || minX > maxX || minY > maxY || minZ > maxZ) return Optional.empty();
         Vec3 focus = new Vec3((minX + maxX + 1) * 0.5,
                 minY + (maxY - minY + 1.0) * focusHeight, (minZ + maxZ + 1) * 0.5);
         if (focus.distanceTo(playerFocus) > searchRadius) return Optional.empty();
         return Optional.of(new CinematicStructure(id, structureId, minX, minY, minZ, maxX, maxY, maxZ,
-                focus, score, tags, pieces, java.util.List.of()));
+                focus, score, tags));
     }
 
     public static Builder builder(String id) { return new Builder(NamespacedId.parse(id)); }

@@ -57,16 +57,8 @@ public final class StructureNetwork {
                     BoundingBox box = start.getBoundingBox();
                     String key = id + ":" + box.minX() + ":" + box.minY() + ":" + box.minZ();
                     if (!seen.add(key)) continue;
-                    List<StructureSnapshotPayload.Piece> pieces = start.getPieces().stream()
-                            .limit(StructureSnapshotPayload.MAX_PIECES_PER_STRUCTURE).map(piece -> {
-                                BoundingBox pieceBox = piece.getBoundingBox();
-                                var orientation = piece.getOrientation();
-                                return new StructureSnapshotPayload.Piece(pieceBox.minX(), pieceBox.minY(), pieceBox.minZ(),
-                                        pieceBox.maxX(), pieceBox.maxY(), pieceBox.maxZ(),
-                                        orientation == null ? -1 : orientation.get2DDataValue());
-                            }).toList();
                     result.add(new StructureSnapshotPayload.Entry(id.toString(), box.minX(), box.minY(), box.minZ(),
-                            box.maxX(), box.maxY(), box.maxZ(), pieces));
+                            box.maxX(), box.maxY(), box.maxZ()));
                     if (result.size() >= 64) break;
                 }
             }
