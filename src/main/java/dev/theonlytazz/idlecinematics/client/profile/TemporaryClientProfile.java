@@ -46,12 +46,16 @@ public final class TemporaryClientProfile {
         repairIfNeeded(minecraft);
         if (active) { sync(minecraft); return; }
         Integer oldFps = ClientConfig.FPS_CAP_ENABLED.getAsBoolean() ? minecraft.options.framerateLimit().get() : null;
+        Integer oldRenderDistance = ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.getAsBoolean()
+                ? minecraft.options.renderDistance().get() : null;
         Double oldVolume = ClientConfig.AUDIO_PROFILE_ENABLED.getAsBoolean()
                 ? minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get() : null;
         Integer appliedFps = oldFps == null ? null : ClientConfig.FPS_CAP.getAsInt();
+        Integer appliedRenderDistance = oldRenderDistance == null ? null : ClientConfig.RENDER_DISTANCE.getAsInt();
         Double appliedVolume = oldVolume == null ? null : ClientConfig.MASTER_VOLUME.getAsDouble();
-        record = new RecoveryRecord(SCHEMA_VERSION, oldFps, appliedFps, oldVolume, appliedVolume);
-        if (oldFps == null && oldVolume == null) { active = true; return; }
+        record = new RecoveryRecord(SCHEMA_VERSION, oldFps, appliedFps, oldRenderDistance, appliedRenderDistance,
+                oldVolume, appliedVolume);
+        if (oldFps == null && oldRenderDistance == null && oldVolume == null) { active = true; return; }
         try {
             write(record);
             apply(minecraft, record);
@@ -66,20 +70,29 @@ public final class TemporaryClientProfile {
     public static void sync(Minecraft minecraft) {
         if (!active || record == null) return;
         Integer currentFps = minecraft.options.framerateLimit().get();
+        Integer currentRenderDistance = minecraft.options.renderDistance().get();
         Double currentVolume = minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get();
         Integer originalFps = record.originalFps;
+        Integer originalRenderDistance = record.originalRenderDistance;
         Double originalVolume = record.originalVolume;
         if (!ClientConfig.FPS_CAP_ENABLED.getAsBoolean() && record.appliedFps != null
                 && Objects.equals(currentFps, record.appliedFps)) minecraft.options.framerateLimit().set(record.originalFps);
+        if (!ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.getAsBoolean() && record.appliedRenderDistance != null
+                && Objects.equals(currentRenderDistance, record.appliedRenderDistance)) minecraft.options.renderDistance().set(record.originalRenderDistance);
         if (!ClientConfig.AUDIO_PROFILE_ENABLED.getAsBoolean() && record.appliedVolume != null
                 && approximately(currentVolume, record.appliedVolume)) minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(record.originalVolume);
         if (ClientConfig.FPS_CAP_ENABLED.getAsBoolean() && originalFps == null) originalFps = currentFps;
+        if (ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.getAsBoolean() && originalRenderDistance == null)
+            originalRenderDistance = currentRenderDistance;
         if (ClientConfig.AUDIO_PROFILE_ENABLED.getAsBoolean() && originalVolume == null) originalVolume = currentVolume;
         RecoveryRecord next = new RecoveryRecord(SCHEMA_VERSION, originalFps,
                 ClientConfig.FPS_CAP_ENABLED.getAsBoolean() ? ClientConfig.FPS_CAP.getAsInt() : null,
+                originalRenderDistance, ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.getAsBoolean()
+                        ? ClientConfig.RENDER_DISTANCE.getAsInt() : null,
                 originalVolume, ClientConfig.AUDIO_PROFILE_ENABLED.getAsBoolean() ? ClientConfig.MASTER_VOLUME.getAsDouble() : null);
         try {
-            if (next.appliedFps == null && next.appliedVolume == null) Files.deleteIfExists(RECOVERY_PATH); else write(next);
+            if (next.appliedFps == null && next.appliedRenderDistance == null && next.appliedVolume == null)
+                Files.deleteIfExists(RECOVERY_PATH); else write(next);
             apply(minecraft, next); record = next;
         }
         catch (IOException | RuntimeException exception) { warnOnce("Could not synchronize the cinematic client profile", exception); }
@@ -100,6 +113,7 @@ public final class TemporaryClientProfile {
 
     private static void apply(Minecraft minecraft, RecoveryRecord value) {
         if (value.appliedFps != null) minecraft.options.framerateLimit().set(value.appliedFps);
+        if (value.appliedRenderDistance != null) minecraft.options.renderDistance().set(value.appliedRenderDistance);
         if (value.appliedVolume != null) minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(value.appliedVolume);
     }
 
@@ -107,6 +121,10 @@ public final class TemporaryClientProfile {
         if (value.originalFps != null && value.appliedFps != null
                 && Objects.equals(minecraft.options.framerateLimit().get(), value.appliedFps)) {
             minecraft.options.framerateLimit().set(value.originalFps);
+        }
+        if (value.originalRenderDistance != null && value.appliedRenderDistance != null
+                && Objects.equals(minecraft.options.renderDistance().get(), value.appliedRenderDistance)) {
+            minecraft.options.renderDistance().set(value.originalRenderDistance);
         }
         if (value.originalVolume != null && value.appliedVolume != null
                 && approximately(minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get(), value.appliedVolume)) {
@@ -138,5 +156,6 @@ public final class TemporaryClientProfile {
     }
 
     private record RecoveryRecord(int schemaVersion, Integer originalFps, Integer appliedFps,
+                                  Integer originalRenderDistance, Integer appliedRenderDistance,
                                   Double originalVolume, Double appliedVolume) {}
 }

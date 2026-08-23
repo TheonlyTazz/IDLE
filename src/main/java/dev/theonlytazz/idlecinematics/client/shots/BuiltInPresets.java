@@ -9,6 +9,7 @@ import dev.theonlytazz.idlecinematics.api.CinematicSubject;
 import dev.theonlytazz.idlecinematics.api.SafetyPolicy;
 import dev.theonlytazz.idlecinematics.api.TransitionSpec;
 import dev.theonlytazz.idlecinematics.core.NamespacedId;
+import dev.theonlytazz.idlecinematics.client.camera.CompositionSequence;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +37,7 @@ public final class BuiltInPresets {
 
         presets.add(preset("terrain_scout", "landscape", tags("environment", "wide"), terrain(), Motion.TERRAIN_SCOUT, TransitionSpec.matchMove(), SafetyPolicy.standard()));
         presets.add(preset("foreground_parallax", "landscape", tags("environment", "parallax"), parallax(), Motion.PARALLAX, TransitionSpec.matchMove(), SafetyPolicy.standard()));
-        presets.add(preset("landscape_reveal", "landscape", tags("environment", "wide", "open_sky"), wide(), Motion.CRANE, TransitionSpec.damped(0.8), SafetyPolicy.standard()));
+        presets.add(preset("landscape_reveal", "landscape", tags("environment", "wide", "open_sky"), wide(), Motion.CRANE, TransitionSpec.dissolve(0.8), SafetyPolicy.standard()));
         presets.add(preset("landscape_crosspan", "landscape", tags("environment", "wide"), terrain(), Motion.ISOMETRIC_HOLD, TransitionSpec.matchMove(), SafetyPolicy.standard()));
         presets.add(preset("rain_silhouette", "landscape", tags("environment", "weather"),
                 context -> context.weather() == CinematicContext.Weather.CLEAR ? 0.0 : 1.7,
@@ -118,6 +119,7 @@ public final class BuiltInPresets {
             double seedAngle = random.nextDouble(360.0);
             Vec3 player = context.player().focus();
             Vec3 subjectFocus = subject.focus();
+            if (this == EXPEDITION) return expedition(seedAngle, subjectFocus, subject);
             return (progress, elapsed) -> {
                 double p = clamp(progress);
                 double angle;
@@ -137,7 +139,7 @@ public final class BuiltInPresets {
                     case FIGURE_EIGHT -> { angle = seedAngle + p * 360.0; distance = 5.0; elevation = 14.0 + Math.sin(p * Math.PI * 4.0) * 8.0; lateral = Math.sin(p * Math.PI * 2.0) * 1.25; yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
                     case CRANE -> { angle = seedAngle + p * 12.0; distance = 6.5; elevation = 6.0 + p * 39.0; vertical = p * 2.0; }
                     case PARALLAX -> { angle = directionAngle(context) + 180.0; distance = 5.5; elevation = 10.0; lateral = (p - 0.5) * 5.0; }
-                    case EXPEDITION -> { angle = seedAngle + (p < 0.4 ? p * 15.0 : 6.0 + (p - 0.4) * 38.0); distance = p < 0.4 ? 7.5 - p * 7.0 : 4.7 + (p - 0.4) * 2.0; elevation = 12.0 + p * 12.0; }
+                    case EXPEDITION -> throw new IllegalStateException("Expedition uses composition keyframes");
                     case TERRAIN_SCOUT -> { angle = directionAngle(context) + 155.0 + p * 18.0; distance = 7.0; elevation = 22.0; lateral = (p - 0.5) * 2.0; }
                     case TWO_SHOT -> { angle = seedAngle + p * 18.0; distance = Math.max(4.5, player.distanceTo(subjectFocus) * 0.75 + 3.0); elevation = 14.0; }
                     case CELESTIAL -> { angle = directionAngle(context) + 180.0 + p * 8.0; distance = 7.0; elevation = 28.0; }
@@ -151,6 +153,19 @@ public final class BuiltInPresets {
                 return new CinematicRigState(anchor, focus, distance, angle, elevation, lateral, vertical, 0.0,
                         OptionalDouble.empty(), subject, yawMode);
             };
+        }
+
+        private static CameraMotion expedition(double seedAngle, Vec3 focus, CinematicSubject subject) {
+            return new CompositionSequence(List.of(
+                    new CompositionSequence.Keyframe(0.0, composition(focus, subject, 7.5, seedAngle, 12.0)),
+                    new CompositionSequence.Keyframe(0.4, composition(focus, subject, 4.7, seedAngle + 6.0, 16.8)),
+                    new CompositionSequence.Keyframe(1.0, composition(focus, subject, 5.9, seedAngle + 28.8, 24.0))));
+        }
+
+        private static CinematicRigState composition(Vec3 focus, CinematicSubject subject, double distance,
+                                                      double azimuth, double elevation) {
+            return new CinematicRigState(focus, focus, distance, azimuth, elevation, 0.0, 0.0, 0.0,
+                    OptionalDouble.empty(), subject, CinematicRigState.YawMode.SHORTEST_PATH);
         }
 
         private static boolean tagsEnvironment(Motion motion) { return motion == PARALLAX || motion == TERRAIN_SCOUT || motion == CELESTIAL; }

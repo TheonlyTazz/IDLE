@@ -1,5 +1,6 @@
 package dev.theonlytazz.idlecinematics.client;
 
+import dev.theonlytazz.idlecinematics.client.history.AfkSessionHistory;
 import dev.theonlytazz.idlecinematics.config.ClientConfig;
 import dev.theonlytazz.idlecinematics.config.ClientSettingsDraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,6 +38,8 @@ final class IdleSettingsSectionScreen extends Screen implements IdleSettingsView
                 toggle(left, y + 24, "countdown", draft.countdownEnabled, value -> draft.countdownEnabled = value);
                 slider(right, y + 24, "countdown_seconds", draft.countdownSeconds, 0, 10, 1, value -> draft.countdownSeconds = (int) value, "s");
                 toggle(left, y + 48, "focus_regain", draft.exitOnFocusRegain, value -> draft.exitOnFocusRegain = value);
+                toggle(right, y + 48, "warning_sound", draft.warningSound, value -> draft.warningSound = value);
+                slider(left, y + 72, "warning_volume", draft.warningVolume * 100, 0, 100, 5, value -> draft.warningVolume = value / 100, "%");
             }
             case CAMERA -> {
                 addRenderableWidget(CycleButton.<ClientConfig.ShotMode>builder(value -> Component.translatable("idlecinematics.shot_mode." + value.name().toLowerCase(Locale.ROOT))).withInitialValue(draft.shotMode)
@@ -60,15 +63,20 @@ final class IdleSettingsSectionScreen extends Screen implements IdleSettingsView
             case PROFILES -> {
                 toggle(left, y, "fps_profile", draft.fpsCapEnabled, value -> draft.fpsCapEnabled = value);
                 slider(right, y, "fps_cap", draft.fpsCap, 10, 260, 5, value -> draft.fpsCap = (int) value, " fps");
-                toggle(left, y + 24, "fov_profile", draft.fovEnabled, value -> draft.fovEnabled = value);
-                slider(right, y + 24, "fov", draft.fov, 30, 110, 1, value -> draft.fov = (int) value, "°");
-                toggle(left, y + 48, "audio_profile", draft.audioEnabled, value -> draft.audioEnabled = value);
-                slider(right, y + 48, "volume", draft.masterVolume * 100, 0, 100, 5, value -> draft.masterVolume = value / 100, "%");
+                toggle(left, y + 24, "render_distance_profile", draft.renderDistanceEnabled, value -> draft.renderDistanceEnabled = value);
+                slider(right, y + 24, "render_distance", draft.renderDistance, 2, 64, 1, value -> draft.renderDistance = (int) value, " chunks");
+                toggle(left, y + 48, "fov_profile", draft.fovEnabled, value -> draft.fovEnabled = value);
+                slider(right, y + 48, "fov", draft.fov, 30, 110, 1, value -> draft.fov = (int) value, "°");
+                toggle(left, y + 72, "audio_profile", draft.audioEnabled, value -> draft.audioEnabled = value);
+                slider(right, y + 72, "volume", draft.masterVolume * 100, 0, 100, 5, value -> draft.masterVolume = value / 100, "%");
             }
+            case HISTORY -> { /* Read-only session data is rendered below. */ }
         }
         int footerY = height - 28;
-        addRenderableWidget(Button.builder(Component.translatable("idlecinematics.settings.reset_to_default"), button -> confirmResetSection())
-                .bounds(width / 2 - 155, footerY, 150, 20).build());
+        if (section != SettingsSection.HISTORY) {
+            addRenderableWidget(Button.builder(Component.translatable("idlecinematics.settings.reset_to_default"), button -> confirmResetSection())
+                    .bounds(width / 2 - 155, footerY, 150, 20).build());
+        }
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
                 .bounds(width / 2 + 5, footerY, 150, 20).build());
     }
@@ -99,6 +107,7 @@ final class IdleSettingsSectionScreen extends Screen implements IdleSettingsView
             case HUD -> draft.resetHudDefaults();
             case DEBUG -> draft.resetDebugDefaults();
             case PROFILES -> draft.resetProfileDefaults();
+            case HISTORY -> { }
         }
     }
 
@@ -110,7 +119,27 @@ final class IdleSettingsSectionScreen extends Screen implements IdleSettingsView
         renderBackground(graphics, mouseX, mouseY, partialTick);
         IdleSettingsScreen.renderVanillaPanel(graphics, width, height);
         graphics.drawCenteredString(font, title, width / 2, 28, 0xFFFFFFFF);
+        if (section == SettingsSection.HISTORY) renderHistory(graphics);
         super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private void renderHistory(GuiGraphics graphics) {
+        List<AfkSessionHistory.Session> sessions = AfkSessionHistory.read();
+        if (sessions.isEmpty()) {
+            graphics.drawCenteredString(font, Component.translatable("idlecinematics.history.empty"), width / 2, 86, 0xFFB0B0B0);
+            return;
+        }
+        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+        int y = 76;
+        for (AfkSessionHistory.Session session : sessions.stream().limit(10).toList()) {
+            String started = java.time.Instant.ofEpochMilli(session.startedAtEpochMs())
+                    .atZone(java.time.ZoneId.systemDefault()).format(formatter);
+            long duration = session.durationSeconds();
+            String value = String.format(Locale.ROOT, "%s  ·  %02d:%02d:%02d", started,
+                    duration / 3600, duration / 60 % 60, duration % 60);
+            graphics.drawCenteredString(font, Component.literal(value), width / 2, y, 0xFFE0E0E0);
+            y += 12;
+        }
     }
 
     private static final class ValueSlider extends AbstractSliderButton {

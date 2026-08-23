@@ -18,6 +18,8 @@ public final class ClientSettingsDraft {
     public boolean debug;
     public boolean countdownEnabled;
     public int countdownSeconds;
+    public boolean warningSound;
+    public double warningVolume;
     public boolean exitOnFocusRegain;
     public boolean showTimerTitle;
     public boolean showTimer;
@@ -31,6 +33,8 @@ public final class ClientSettingsDraft {
     public boolean celestialPool;
     public boolean fpsCapEnabled;
     public int fpsCap;
+    public boolean renderDistanceEnabled;
+    public int renderDistance;
     public boolean fovEnabled;
     public int fov;
     public boolean audioEnabled;
@@ -51,6 +55,8 @@ public final class ClientSettingsDraft {
         draft.debug = ClientConfig.SHOW_DEBUG_PRESET.getAsBoolean();
         draft.countdownEnabled = ClientConfig.COUNTDOWN_ENABLED.getAsBoolean();
         draft.countdownSeconds = ClientConfig.COUNTDOWN_SECONDS.getAsInt();
+        draft.warningSound = ClientConfig.WARNING_SOUND_ENABLED.getAsBoolean();
+        draft.warningVolume = ClientConfig.WARNING_VOLUME.getAsDouble();
         draft.exitOnFocusRegain = ClientConfig.EXIT_ON_FOCUS_REGAIN.getAsBoolean();
         draft.showTimerTitle = ClientConfig.SHOW_TIMER_TITLE.getAsBoolean();
         draft.showTimer = ClientConfig.SHOW_AFK_TIMER.getAsBoolean();
@@ -64,6 +70,8 @@ public final class ClientSettingsDraft {
         draft.celestialPool = ClientConfig.CELESTIAL_POOL_ENABLED.getAsBoolean();
         draft.fpsCapEnabled = ClientConfig.FPS_CAP_ENABLED.getAsBoolean();
         draft.fpsCap = ClientConfig.FPS_CAP.getAsInt();
+        draft.renderDistanceEnabled = ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.getAsBoolean();
+        draft.renderDistance = ClientConfig.RENDER_DISTANCE.getAsInt();
         draft.fovEnabled = ClientConfig.CINEMATIC_FOV_ENABLED.getAsBoolean();
         draft.fov = ClientConfig.CINEMATIC_FOV.getAsInt();
         draft.audioEnabled = ClientConfig.AUDIO_PROFILE_ENABLED.getAsBoolean();
@@ -83,6 +91,7 @@ public final class ClientSettingsDraft {
     public void resetGeneralDefaults() {
         enabled = true; timeoutSeconds = 25;
         countdownEnabled = true; countdownSeconds = 3; exitOnFocusRegain = false;
+        warningSound = true; warningVolume = 0.65;
     }
 
     public void resetCameraDefaults() {
@@ -108,6 +117,7 @@ public final class ClientSettingsDraft {
 
     public void resetProfileDefaults() {
         fpsCapEnabled = false; fpsCap = 30; fovEnabled = false; fov = 55;
+        renderDistanceEnabled = false; renderDistance = 8;
         audioEnabled = false; masterVolume = 0.35;
     }
 
@@ -150,6 +160,7 @@ public final class ClientSettingsDraft {
         ClientConfig.HIDE_HUD.set(hideHud); ClientConfig.INCLUDE_ENTITIES.set(includeEntities);
         ClientConfig.SHOW_DEBUG_PRESET.set(debug); ClientConfig.COUNTDOWN_ENABLED.set(countdownEnabled);
         ClientConfig.COUNTDOWN_SECONDS.set(countdownSeconds); ClientConfig.EXIT_ON_FOCUS_REGAIN.set(exitOnFocusRegain);
+        ClientConfig.WARNING_SOUND_ENABLED.set(warningSound); ClientConfig.WARNING_VOLUME.set(warningVolume);
         ClientConfig.SHOW_TIMER_TITLE.set(showTimerTitle); ClientConfig.SHOW_AFK_TIMER.set(showTimer);
         ClientConfig.HUD_SCALE.set(hudScale); ClientConfig.HUD_ANCHOR.set(hudAnchor);
         ClientConfig.ENABLE_NEW_MOTIONS.set(newMotions); ClientConfig.FPS_CAP_ENABLED.set(fpsCapEnabled);
@@ -157,6 +168,7 @@ public final class ClientSettingsDraft {
         ClientConfig.PLAYER_POOL_ENABLED.set(playerPool); ClientConfig.LANDSCAPE_POOL_ENABLED.set(landscapePool);
         ClientConfig.ENTITY_POOL_ENABLED.set(entityPool); ClientConfig.CELESTIAL_POOL_ENABLED.set(celestialPool);
         ClientConfig.FPS_CAP.set(fpsCap); ClientConfig.CINEMATIC_FOV_ENABLED.set(fovEnabled);
+        ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.set(renderDistanceEnabled); ClientConfig.RENDER_DISTANCE.set(renderDistance);
         ClientConfig.CINEMATIC_FOV.set(fov); ClientConfig.AUDIO_PROFILE_ENABLED.set(audioEnabled);
         ClientConfig.MASTER_VOLUME.set(masterVolume); ClientConfig.SPEC.save();
     }
@@ -164,9 +176,10 @@ public final class ClientSettingsDraft {
     private void validate() {
         timeoutSeconds = clamp(timeoutSeconds, 5, 3600); shotDurationSeconds = clamp(shotDurationSeconds, 5, 30);
         countdownSeconds = clamp(countdownSeconds, 0, 10); fpsCap = clamp(fpsCap, 10, 260); fov = clamp(fov, 30, 110);
+        renderDistance = clamp(renderDistance, 2, 64);
         panSpeed = clamp(panSpeed, 0.1, 4.0); cameraDistance = clamp(cameraDistance, 0.6, 1.6);
         transitionIntensity = clamp(transitionIntensity, 0.0, 2.0); hudScale = clamp(hudScale, 0.5, 2.0);
-        masterVolume = clamp(masterVolume, 0.0, 1.0);
+        masterVolume = clamp(masterVolume, 0.0, 1.0); warningVolume = clamp(warningVolume, 0.0, 1.0);
     }
     private static int clamp(int value, int min, int max) { return Math.max(min, Math.min(max, value)); }
     private static double clamp(double value, double min, double max) { return Math.max(min, Math.min(max, Double.isFinite(value) ? value : min)); }

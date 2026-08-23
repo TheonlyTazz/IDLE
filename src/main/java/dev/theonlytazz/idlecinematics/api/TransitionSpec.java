@@ -2,7 +2,7 @@ package dev.theonlytazz.idlecinematics.api;
 
 public record TransitionSpec(Type type, double durationSeconds, double positionResponseSeconds,
                              double rotationResponseSeconds, double focusResponseSeconds) {
-    public enum Type { CUT, DAMPED, MATCH_MOVE, CONTINUE_ORBIT }
+    public enum Type { CUT, DAMPED, DISSOLVE, MATCH_MOVE, CONTINUE_ORBIT }
 
     public TransitionSpec {
         durationSeconds = clamp(durationSeconds, 0.0, 2.0);
@@ -13,6 +13,7 @@ public record TransitionSpec(Type type, double durationSeconds, double positionR
 
     public static TransitionSpec cut() { return new TransitionSpec(Type.CUT, 0.0, 0.35, 0.28, 0.40); }
     public static TransitionSpec damped(double duration) { return new TransitionSpec(Type.DAMPED, duration, 0.35, 0.28, 0.40); }
+    public static TransitionSpec dissolve(double duration) { return new TransitionSpec(Type.DISSOLVE, duration, 0.35, 0.28, 0.40); }
     public static TransitionSpec matchMove() { return new TransitionSpec(Type.MATCH_MOVE, 0.8, 0.35, 0.28, 0.40); }
     public static TransitionSpec continueOrbit() { return new TransitionSpec(Type.CONTINUE_ORBIT, 0.65, 0.35, 0.28, 0.40); }
 

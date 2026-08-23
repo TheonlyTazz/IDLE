@@ -31,6 +31,8 @@ public final class ClientConfig {
             .define("showDebugPreset", false);
     public static final ModConfigSpec.BooleanValue COUNTDOWN_ENABLED = BUILDER.define("countdownEnabled", true);
     public static final ModConfigSpec.IntValue COUNTDOWN_SECONDS = BUILDER.defineInRange("countdownSeconds", 3, 0, 10);
+    public static final ModConfigSpec.BooleanValue WARNING_SOUND_ENABLED = BUILDER.define("warningSoundEnabled", true);
+    public static final ModConfigSpec.DoubleValue WARNING_VOLUME = BUILDER.defineInRange("warningVolume", 0.65, 0.0, 1.0);
     public static final ModConfigSpec.BooleanValue EXIT_ON_FOCUS_REGAIN = BUILDER.define("exitOnFocusRegain", false);
     public static final ModConfigSpec.BooleanValue SHOW_TIMER_TITLE = BUILDER.define("showTimerTitle", false);
     public static final ModConfigSpec.BooleanValue SHOW_AFK_TIMER = BUILDER.define("showAfkTimer", true);
@@ -46,6 +48,8 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue CELESTIAL_POOL_ENABLED = BUILDER.define("celestialShotPoolEnabled", true);
     public static final ModConfigSpec.BooleanValue FPS_CAP_ENABLED = BUILDER.define("fpsCapEnabled", false);
     public static final ModConfigSpec.IntValue FPS_CAP = BUILDER.defineInRange("fpsCap", 30, 10, 260);
+    public static final ModConfigSpec.BooleanValue RENDER_DISTANCE_PROFILE_ENABLED = BUILDER.define("renderDistanceProfileEnabled", false);
+    public static final ModConfigSpec.IntValue RENDER_DISTANCE = BUILDER.defineInRange("cinematicRenderDistance", 8, 2, 64);
     public static final ModConfigSpec.BooleanValue CINEMATIC_FOV_ENABLED = BUILDER.define("cinematicFovEnabled", false);
     public static final ModConfigSpec.IntValue CINEMATIC_FOV = BUILDER.defineInRange("cinematicFov", 55, 30, 110);
     public static final ModConfigSpec.BooleanValue AUDIO_PROFILE_ENABLED = BUILDER.define("audioProfileEnabled", false);

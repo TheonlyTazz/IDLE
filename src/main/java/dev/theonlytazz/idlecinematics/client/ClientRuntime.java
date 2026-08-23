@@ -3,6 +3,7 @@ package dev.theonlytazz.idlecinematics.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.theonlytazz.idlecinematics.IdleCinematics;
 import dev.theonlytazz.idlecinematics.client.camera.CameraPose;
+import dev.theonlytazz.idlecinematics.client.history.AfkSessionHistory;
 import dev.theonlytazz.idlecinematics.client.profile.TemporaryClientProfile;
 import dev.theonlytazz.idlecinematics.config.ClientConfig;
 import dev.theonlytazz.idlecinematics.core.ActivityState;
@@ -15,6 +16,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -49,6 +52,7 @@ public final class ClientRuntime {
     private static double lastMouseX = Double.NaN;
     private static double lastMouseY = Double.NaN;
     private static boolean lastWindowActive = true;
+    private static int lastWarningSecond = -1;
 
     private ClientRuntime() {}
 
@@ -89,6 +93,7 @@ public final class ClientRuntime {
         int countdown = ClientConfig.COUNTDOWN_ENABLED.getAsBoolean() ? ClientConfig.COUNTDOWN_SECONDS.getAsInt() * 20 : 0;
         if (!inputHeld || !enabled) handleTransition(minecraft, ACTIVITY.tick(usable, enabled,
                 ClientConfig.AFK_TIMEOUT_SECONDS.getAsInt() * 20, countdown));
+        updateCountdownWarning(minecraft);
         if (ACTIVITY.mode() == ActivityState.Mode.ENTERING) begin(minecraft);
         if (ACTIVITY.isRendering()) camera().tick(minecraft);
     }
@@ -180,6 +185,17 @@ public final class ClientRuntime {
         if (minecraft.screen instanceof IdleSettingsView && ACTIVITY.mode() == ActivityState.Mode.SUSPENDED) return;
         handleTransition(minecraft, ACTIVITY.activity());
     }
+    private static void updateCountdownWarning(Minecraft minecraft) {
+        if (ACTIVITY.mode() != ActivityState.Mode.COUNTDOWN) { lastWarningSecond = -1; return; }
+        int seconds = Math.max(1, (ACTIVITY.countdownTicks() + 19) / 20);
+        if (seconds == lastWarningSecond) return;
+        lastWarningSecond = seconds;
+        if (ClientConfig.WARNING_SOUND_ENABLED.getAsBoolean() && minecraft.level != null && minecraft.player != null) {
+            float pitch = 0.85F + Math.min(3, seconds) * 0.08F;
+            minecraft.level.playLocalSound(minecraft.player, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER,
+                    ClientConfig.WARNING_VOLUME.get().floatValue(), pitch);
+        }
+    }
     private static void handleTransition(Minecraft minecraft, ActivityState.Transition transition) {
         if (transition == ActivityState.Transition.ENTER) begin(minecraft);
         else if (transition == ActivityState.Transition.EXIT) cleanup(minecraft);
@@ -187,14 +203,24 @@ public final class ClientRuntime {
     private static void begin(Minecraft minecraft) {
         if (minecraft.player == null || minecraft.level == null) { stop(minecraft); return; }
         if (minecraft.screen instanceof ChatScreen) minecraft.setScreen(null);
-        camera().start(minecraft); TemporaryClientProfile.start(minecraft); ACTIVITY.entered();
+        TemporaryClientProfile.start(minecraft); camera().start(minecraft); AfkSessionHistory.start(); ACTIVITY.entered();
     }
     private static void stop(Minecraft minecraft) { ACTIVITY.reset(); cleanup(minecraft); }
-    private static void cleanup(Minecraft minecraft) { if (camera != null) camera.stop(); TemporaryClientProfile.stop(minecraft); ACTIVITY.exited(); }
+    private static void cleanup(Minecraft minecraft) {
+        long activeTicks = ACTIVITY.activeTicks();
+        if (camera != null) camera.stop();
+        TemporaryClientProfile.stop(minecraft);
+        AfkSessionHistory.finish(activeTicks);
+        ACTIVITY.exited();
+    }
 
     public static void onSettingsApplied() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!ClientConfig.ENABLED.getAsBoolean()) stop(minecraft); else TemporaryClientProfile.sync(minecraft);
+        if (!ClientConfig.ENABLED.getAsBoolean()) stop(minecraft);
+        else {
+            TemporaryClientProfile.sync(minecraft);
+            if (ACTIVITY.isRendering()) camera().refresh(minecraft);
+        }
     }
     public static void applyCamera(Camera camera, float partialTick) {
         if (!ACTIVITY.isRendering()) return;
