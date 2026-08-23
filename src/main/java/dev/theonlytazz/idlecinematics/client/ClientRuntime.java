@@ -6,6 +6,7 @@ import dev.theonlytazz.idlecinematics.client.camera.CameraPose;
 import dev.theonlytazz.idlecinematics.client.profile.TemporaryClientProfile;
 import dev.theonlytazz.idlecinematics.config.ClientConfig;
 import dev.theonlytazz.idlecinematics.core.ActivityState;
+import dev.theonlytazz.idlecinematics.core.HeldInputState;
 import dev.theonlytazz.idlecinematics.platform.mixin.CameraAccessor;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
@@ -43,6 +44,7 @@ public final class ClientRuntime {
             VanillaGuiLayers.SPECTATOR_TOOLTIP, VanillaGuiLayers.EFFECTS, VanillaGuiLayers.BOSS_OVERLAY,
             VanillaGuiLayers.SCOREBOARD_SIDEBAR, VanillaGuiLayers.SUBTITLE_OVERLAY);
     private static final ActivityState ACTIVITY = new ActivityState();
+    private static final HeldInputState HELD_INPUT = new HeldInputState();
     private static CinematicController camera;
     private static double lastMouseX = Double.NaN;
     private static double lastMouseY = Double.NaN;
@@ -81,8 +83,11 @@ public final class ClientRuntime {
         boolean usable = minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()
                 && !minecraft.player.isRemoved() && ((settings && ACTIVITY.mode() == ActivityState.Mode.SUSPENDED)
                 || ((minecraft.screen == null || chat) && !minecraft.isPaused()));
+        boolean inputHeld = usable && HELD_INPUT.anyHeld();
+        if (inputHeld) activity(minecraft);
+        boolean enabled = ClientConfig.ENABLED.getAsBoolean();
         int countdown = ClientConfig.COUNTDOWN_ENABLED.getAsBoolean() ? ClientConfig.COUNTDOWN_SECONDS.getAsInt() * 20 : 0;
-        handleTransition(minecraft, ACTIVITY.tick(usable, ClientConfig.ENABLED.getAsBoolean(),
+        if (!inputHeld || !enabled) handleTransition(minecraft, ACTIVITY.tick(usable, enabled,
                 ClientConfig.AFK_TIMEOUT_SECONDS.getAsInt() * 20, countdown));
         if (ACTIVITY.mode() == ActivityState.Mode.ENTERING) begin(minecraft);
         if (ACTIVITY.isRendering()) camera().tick(minecraft);
@@ -95,15 +100,32 @@ public final class ClientRuntime {
             double x = minecraft.mouseHandler.xpos(); double y = minecraft.mouseHandler.ypos();
             if (!Double.isNaN(lastMouseX) && (Math.abs(x - lastMouseX) > 0.25 || Math.abs(y - lastMouseY) > 0.25)) activity(minecraft);
             lastMouseX = x; lastMouseY = y;
-        } else { lastMouseX = Double.NaN; lastMouseY = Double.NaN; }
+        } else { lastMouseX = Double.NaN; lastMouseY = Double.NaN; HELD_INPUT.clear(); }
         lastWindowActive = active;
     }
 
     @SubscribeEvent static void onKey(InputEvent.Key event) {
-        if (event.getAction() == InputConstants.PRESS && !FORCE.matches(event.getKey(), event.getScanCode())
-                && !TOGGLE.matches(event.getKey(), event.getScanCode()) && !SETTINGS.matches(event.getKey(), event.getScanCode())) activity(Minecraft.getInstance());
+        if (event.getAction() == InputConstants.RELEASE) {
+            HELD_INPUT.releaseKey(event.getKey());
+            return;
+        }
+        boolean idleControl = FORCE.matches(event.getKey(), event.getScanCode())
+                || TOGGLE.matches(event.getKey(), event.getScanCode()) || SETTINGS.matches(event.getKey(), event.getScanCode());
+        HELD_INPUT.pressKey(event.getKey(), idleControl);
+        if (!idleControl && (event.getAction() == InputConstants.PRESS || event.getAction() == GLFW.GLFW_REPEAT))
+            activity(Minecraft.getInstance());
     }
-    @SubscribeEvent static void onMouseButton(InputEvent.MouseButton.Pre event) { if (event.getAction() == InputConstants.PRESS) activity(Minecraft.getInstance()); }
+    @SubscribeEvent static void onMouseButton(InputEvent.MouseButton.Pre event) {
+        if (event.getAction() == InputConstants.RELEASE) {
+            HELD_INPUT.releaseMouseButton(event.getButton());
+            return;
+        }
+        boolean idleControl = FORCE.matchesMouse(event.getButton()) || TOGGLE.matchesMouse(event.getButton())
+                || SETTINGS.matchesMouse(event.getButton());
+        HELD_INPUT.pressMouseButton(event.getButton(), idleControl);
+        if (!idleControl && (event.getAction() == InputConstants.PRESS || event.getAction() == GLFW.GLFW_REPEAT))
+            activity(Minecraft.getInstance());
+    }
     @SubscribeEvent static void onScroll(InputEvent.MouseScrollingEvent event) { activity(Minecraft.getInstance()); }
 
     @SubscribeEvent static void hideVanillaLayer(RenderGuiLayerEvent.Pre event) {

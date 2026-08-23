@@ -12,6 +12,25 @@ final class ActivityStateTest {
         assertEquals(ActivityState.Mode.WATCHING, state.mode());
     }
 
+    @Test void activityWhileWatchingRestartsTheInactivityWindow() {
+        ActivityState state = new ActivityState();
+        for (int tick = 0; tick < 9; tick++) assertEquals(ActivityState.Transition.NONE, state.tick(true, true, 10, 0));
+        assertEquals(9, state.idleTicks());
+        assertEquals(ActivityState.Transition.NONE, state.activity());
+        assertEquals(0, state.idleTicks());
+        for (int tick = 0; tick < 9; tick++) assertEquals(ActivityState.Transition.NONE, state.tick(true, true, 10, 0));
+        assertEquals(ActivityState.Mode.WATCHING, state.mode());
+    }
+
+    @Test void continuousActivityCanNeverReachTheIdleThreshold() {
+        ActivityState state = new ActivityState();
+        for (int tick = 0; tick < 200; tick++) {
+            state.activity();
+            assertEquals(ActivityState.Transition.NONE, state.tick(true, true, 5, 2));
+        }
+        assertEquals(ActivityState.Mode.WATCHING, state.mode());
+    }
+
     @Test void forceStartAndFocusLikeActivityExitImmediately() {
         ActivityState state = new ActivityState();
         assertEquals(ActivityState.Transition.ENTER, state.forceToggle());

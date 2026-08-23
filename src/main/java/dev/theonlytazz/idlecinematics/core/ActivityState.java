@@ -37,6 +37,7 @@ public final class ActivityState {
     public Transition activity() {
         if (mode == Mode.COUNTDOWN) { reset(); return Transition.EXIT; }
         if (isCinematic()) { mode = Mode.EXITING; idleTicks = 0; countdownTicks = 0; return Transition.EXIT; }
+        if (mode == Mode.WATCHING) idleTicks = 0;
         return Transition.NONE;
     }
 
