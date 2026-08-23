@@ -113,8 +113,12 @@ public final class CinematicController {
             } else desired = prepared;
             firstShotFrame = false;
         }
-        if (transitionOrigin != null && transition.type() == TransitionSpec.Type.MATCH_MOVE && transition.durationSeconds() > 0.0) {
-            desired = RigTransitions.blend(transitionOrigin, desired, shotTick * TICK_SECONDS / transition.durationSeconds());
+        if (transitionOrigin != null && (transition.type() == TransitionSpec.Type.MATCH_MOVE
+                || transition.type() == TransitionSpec.Type.DISSOLVE) && transition.durationSeconds() > 0.0) {
+            double amount = shotTick * TICK_SECONDS / transition.durationSeconds();
+            amount = Math.max(0.0, Math.min(1.0, amount));
+            if (transition.type() == TransitionSpec.Type.DISSOLVE) amount = amount * amount * (3.0 - 2.0 * amount);
+            desired = RigTransitions.blend(transitionOrigin, desired, amount);
             if (shotTick * TICK_SECONDS >= transition.durationSeconds()) transitionOrigin = null;
         }
         semanticState = damping.update(desired, transition, TICK_SECONDS);
@@ -149,6 +153,11 @@ public final class CinematicController {
         CinematicSubject subject = scene.player();
         return new ShotPlan(fallback, subject, fallback.createMotion(scene, subject, random), 100,
                 TransitionSpec.cut(), fallback.safety());
+    }
+
+    /** Re-analyzes eligibility after live settings or the temporary render profile changes. */
+    public void refresh(Minecraft minecraft) {
+        if (minecraft.player != null && minecraft.level != null && plan != null) chooseShot(minecraft);
     }
 
     private boolean validPlan(Minecraft minecraft, ShotPlan candidate) {

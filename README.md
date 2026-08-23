@@ -17,6 +17,8 @@ is a fresh implementation for NeoForge.
 
 Client configuration is written by NeoForge to `config/idlecinematics-client.toml`. It includes the AFK timeout,
 pan speed, individual scenes, transition intensity, overlays, and conservative temporary profiles.
+Optional profiles cover FPS, render distance, FOV, and master volume; completed AFK sessions are stored separately
+from preferences in a bounded local history file.
 
 Add-on authors can start with the [IDLE Add-on Developer Wiki](docs/wiki/Home.md).
 
