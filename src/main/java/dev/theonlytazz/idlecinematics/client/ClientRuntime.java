@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.theonlytazz.idlecinematics.IdleCinematics;
 import dev.theonlytazz.idlecinematics.client.camera.CameraPose;
 import dev.theonlytazz.idlecinematics.client.profile.TemporaryClientProfile;
-import dev.theonlytazz.idlecinematics.client.structure.StructureSyncClient;
 import dev.theonlytazz.idlecinematics.config.ClientConfig;
 import dev.theonlytazz.idlecinematics.core.ActivityState;
 import dev.theonlytazz.idlecinematics.platform.mixin.CameraAccessor;
@@ -61,7 +60,6 @@ public final class ClientRuntime {
 
     @SubscribeEvent static void onTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
-        StructureSyncClient.tick(minecraft);
         TemporaryClientProfile.repairIfNeeded(minecraft);
         pollFocusAndMouse(minecraft);
         while (TOGGLE.consumeClick()) {

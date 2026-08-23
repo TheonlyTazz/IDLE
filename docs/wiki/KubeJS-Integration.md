@@ -1,7 +1,7 @@
 # KubeJS Integration
 
-IDLE exposes cinematic landmarks, server-authoritative structures, and parameterized scenes to KubeJS. Pack
-authors can add support for modded points of interest without compiling a Java addon.
+IDLE 1.2 exposes cinematic landmarks and parameterized landmark scenes to KubeJS. Pack authors can add support
+for a modded altar, machine, portal, or multiblock controller without compiling a Java addon.
 
 KubeJS remains optional. If it is absent, IDLE does not load the integration classes and continues normally.
 
@@ -11,9 +11,6 @@ KubeJS remains optional. If it is absent, IDLE does not load the integration cla
 - KubeJS 7.1 or newer for Minecraft 1.21.1, or KubeJS 8 for Minecraft 26.1.2.
 - A block that has a client-visible block entity. Plain decorative blocks are not scanned.
 - A full client restart after changing landmark startup scripts.
-
-Structure registration requires IDLE 1.3.0 or newer and exact structure data from singleplayer's integrated server
-or a dedicated server with IDLE installed. See [Structure Scenes and Server Support](Structure-Scenes-and-Server-Support).
 
 Definitions belong in `kubejs/startup_scripts`. They are read while IDLE's registries are still mutable. Do not put
 them in `server_scripts` or `client_scripts`.
@@ -224,8 +221,7 @@ landmark type after a scene has been selected.
 
 ## Current limitations
 
-- Landmark definitions target block entities, not arbitrary plain blocks. Structure definitions separately target
-  exact generated-structure registry IDs supplied by an IDLE server.
+- KubeJS definitions target block entities, not arbitrary plain blocks or structures.
 - KubeJS cannot currently provide Java-level formed/active controller predicates.
 - Scenes use safe parameterized templates; arbitrary JavaScript camera callbacks are intentionally unsupported.
 - Multiblock bounds are approximated through `offset` and `radius` unless a Java addon supplies mod-specific logic.

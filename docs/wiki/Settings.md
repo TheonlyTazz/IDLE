@@ -14,7 +14,7 @@ draft until the hub's **Done** button is pressed.
 
 The darker central panel, fixed title area, and fixed footer follow vanilla's options-screen layout and keep the
 controls readable over the blurred game background. The scene selector uses a scrolling list; see
-[Scene Settings](Scene-Settings) for its preset and addon behavior.
+[Scene Settings](Scene-Settings.md) for its preset and addon behavior.
 
 ## Relevant defaults
 
