@@ -3,8 +3,6 @@ package dev.theonlytazz.idlecinematics.integration.kubejs;
 import dev.latvian.mods.kubejs.event.EventGroupRegistry;
 import dev.latvian.mods.kubejs.plugin.ClassFilter;
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.fml.loading.FMLEnvironment;
 
 public final class IdleKubeJSPlugin implements KubeJSPlugin {
     private static boolean registered;
@@ -21,7 +19,7 @@ public final class IdleKubeJSPlugin implements KubeJSPlugin {
 
     @Override
     public void initStartup() {
-        if (FMLEnvironment.dist != Dist.CLIENT || registered || !IdleKubeEvents.REGISTER.hasListeners()) return;
+        if (registered || !IdleKubeEvents.REGISTER.hasListeners()) return;
         IdleKubeRegistrationEvent event = new IdleKubeRegistrationEvent();
         IdleKubeEvents.REGISTER.post(event);
         event.commit();

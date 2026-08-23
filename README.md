@@ -1,11 +1,10 @@
 # Idle Cinematics
 
-A cinematic camera for Minecraft 1.21.1 on NeoForge. After 25 seconds without keyboard or
+A client-side cinematic camera for Minecraft 1.21.1 on NeoForge. After 25 seconds without keyboard or
 mouse input, the camera begins collision-aware, context-aware shots. Any input exits at once.
 
-The client works by itself. Installing the same JAR on a dedicated server additionally enables exact nearby
-structure scenes; servers without IDLE remain fully compatible and simply do not provide those scenes. Singleplayer
-uses its integrated server automatically.
+Version 1.2 adds landmark-focused scenes, a public landmark compatibility API, optional KubeJS integration for
+pack-defined landmarks, and searchable per-scene controls with category-wide toggles.
 
 Inspired by [AFK Cinematics](https://www.curseforge.com/minecraft/mc-mods/afk-cinematics) for Fabric. Idle Cinematics
 is a fresh implementation for NeoForge.
@@ -19,7 +18,7 @@ is a fresh implementation for NeoForge.
 Client configuration is written by NeoForge to `config/idlecinematics-client.toml`. It includes the AFK timeout,
 pan speed, individual scenes, transition intensity, overlays, and conservative temporary profiles.
 
-Add-on authors and pack developers can start with the [IDLE Wiki](https://github.com/TheonlyTazz/IDLE/wiki).
+Add-on authors can start with the [IDLE Add-on Developer Wiki](docs/wiki/Home.md).
 
 ## Development
 
