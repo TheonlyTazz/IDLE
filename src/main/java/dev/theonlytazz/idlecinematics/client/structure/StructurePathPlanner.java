@@ -19,11 +19,6 @@ public final class StructurePathPlanner {
     @FunctionalInterface public interface SegmentValidator { boolean clear(Vec3 start, Vec3 end); }
 
     public static List<Vec3> plan(CinematicStructure structure, PointValidator points, SegmentValidator segments) {
-        return plan(structure, points, segments, Options.standard());
-    }
-
-    public static List<Vec3> plan(CinematicStructure structure, PointValidator points, SegmentValidator segments,
-                                  Options options) {
         List<Node> nodes = new ArrayList<>();
         for (CinematicStructurePiece piece : structure.pieces()) {
             firstClearPoint(piece, points).ifPresent(point -> nodes.add(new Node(piece, point)));
@@ -56,9 +51,7 @@ public final class StructurePathPlanner {
         }
         if (best.size() < 2) return List.of();
         List<Vec3> route = best.stream().map(index -> nodes.get(index).point()).toList();
-        route = simplify(route, segments, options.maximumShortcut());
-        if (options.smoothCorners()) route = smooth(route, segments);
-        route = trimAround(route, structure.focus(), options.maximumRouteLength());
+        route = simplify(route, segments);
         return routeLength(route) >= 4.0 ? List.copyOf(route) : List.of();
     }
 
@@ -69,12 +62,10 @@ public final class StructurePathPlanner {
         double insetZ = Math.min(2.0, Math.max(0.0, (piece.maxZ() - piece.minZ()) * 0.25));
         double[] xs = {centerX, centerX - insetX, centerX + insetX};
         double[] zs = {centerZ, centerZ - insetZ, centerZ + insetZ};
-        List<Double> ys = new ArrayList<>();
         double low = piece.minY() + 1.65;
-        double high = piece.maxY() - 0.65;
-        for (double y = low; y <= high && ys.size() < 16; y += 1.0) ys.add(y);
         double middle = (piece.minY() + piece.maxY() + 1) * 0.5;
-        if (middle >= low && middle <= high && !ys.contains(middle)) ys.add(middle);
+        double high = piece.maxY() - 0.65;
+        double[] ys = {low, middle, high};
         for (double y : ys) for (double x : xs) for (double z : zs) {
             Vec3 candidate = new Vec3(x, y, z);
             if (validator.clear(candidate)) return java.util.Optional.of(candidate);
@@ -120,77 +111,19 @@ public final class StructurePathPlanner {
         return result.isEmpty() || result.getFirst() != start ? List.of() : result;
     }
 
-    private static List<Vec3> simplify(List<Vec3> route, SegmentValidator segments, double maximumShortcut) {
+    private static List<Vec3> simplify(List<Vec3> route, SegmentValidator segments) {
         List<Vec3> result = new ArrayList<>();
         int current = 0;
         result.add(route.getFirst());
         while (current < route.size() - 1) {
             int next = current + 1;
             for (int candidate = route.size() - 1; candidate > next; candidate--) {
-                if (route.get(current).distanceTo(route.get(candidate)) <= maximumShortcut
-                        && segments.clear(route.get(current), route.get(candidate))) { next = candidate; break; }
+                if (segments.clear(route.get(current), route.get(candidate))) { next = candidate; break; }
             }
             result.add(route.get(next));
             current = next;
         }
         return result;
-    }
-
-    private static List<Vec3> smooth(List<Vec3> route, SegmentValidator segments) {
-        if (route.size() < 3) return route;
-        List<Vec3> result = new ArrayList<>();
-        result.add(route.getFirst());
-        for (int index = 1; index < route.size() - 1; index++) {
-            Vec3 previous = route.get(index - 1);
-            Vec3 corner = route.get(index);
-            Vec3 next = route.get(index + 1);
-            Vec3 incoming = previous.lerp(corner, 0.78);
-            Vec3 outgoing = corner.lerp(next, 0.22);
-            if (segments.clear(incoming, outgoing)) {
-                result.add(incoming);
-                result.add(outgoing);
-            } else {
-                result.add(corner);
-            }
-        }
-        result.add(route.getLast());
-        return result;
-    }
-
-    private static List<Vec3> trimAround(List<Vec3> route, Vec3 focus, double maximumLength) {
-        double total = routeLength(route);
-        if (total <= maximumLength || route.size() < 2) return route;
-        int nearest = 0;
-        for (int index = 1; index < route.size(); index++) {
-            if (route.get(index).distanceToSqr(focus) < route.get(nearest).distanceToSqr(focus)) nearest = index;
-        }
-        double center = 0.0;
-        for (int index = 1; index <= nearest; index++) center += route.get(index - 1).distanceTo(route.get(index));
-        double start = Math.max(0.0, Math.min(total - maximumLength, center - maximumLength * 0.5));
-        double end = start + maximumLength;
-        List<Vec3> result = new ArrayList<>();
-        result.add(pointAt(route, start));
-        double cursor = 0.0;
-        for (int index = 1; index < route.size(); index++) {
-            cursor += route.get(index - 1).distanceTo(route.get(index));
-            if (cursor > start && cursor < end) result.add(route.get(index));
-        }
-        result.add(pointAt(route, end));
-        return result;
-    }
-
-    private static Vec3 pointAt(List<Vec3> route, double target) {
-        double cursor = Math.max(0.0, target);
-        for (int index = 1; index < route.size(); index++) {
-            Vec3 start = route.get(index - 1);
-            Vec3 end = route.get(index);
-            double length = start.distanceTo(end);
-            if (cursor <= length || index == route.size() - 1) {
-                return start.lerp(end, length < 1.0e-8 ? 0.0 : Math.min(1.0, cursor / length));
-            }
-            cursor -= length;
-        }
-        return route.getLast();
     }
 
     private static double routeLength(List<Vec3> route) {
@@ -201,17 +134,4 @@ public final class StructurePathPlanner {
 
     private record Node(CinematicStructurePiece piece, Vec3 point) {}
     private record Search(int[] distance, int[] previous) {}
-
-    public record Options(double maximumRouteLength, double maximumShortcut, boolean smoothCorners) {
-        public Options {
-            if (!Double.isFinite(maximumRouteLength) || maximumRouteLength < 4.0) {
-                throw new IllegalArgumentException("maximumRouteLength must be finite and at least four blocks");
-            }
-            if (!Double.isFinite(maximumShortcut) || maximumShortcut < 1.0) {
-                throw new IllegalArgumentException("maximumShortcut must be finite and positive");
-            }
-        }
-        public static Options standard() { return new Options(64.0, 32.0, true); }
-        public static Options interior() { return new Options(40.0, 14.0, true); }
-    }
 }
