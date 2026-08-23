@@ -8,9 +8,12 @@ final class ClientSettingsDraftTest {
     @Test void resetOnlyMutatesDraftDefaults() {
         ClientSettingsDraft draft = new ClientSettingsDraft();
         draft.enabled = false; draft.timeoutSeconds = 999; draft.fpsCapEnabled = true;
+        draft.warningSound = false; draft.warningVolume = 9; draft.renderDistanceEnabled = true; draft.renderDistance = 64;
         draft.resetDefaults();
         assertTrue(draft.enabled); assertEquals(25, draft.timeoutSeconds); assertFalse(draft.fpsCapEnabled);
         assertEquals(30, draft.fpsCap); assertEquals(55, draft.fov); assertEquals(0.35, draft.masterVolume);
+        assertTrue(draft.warningSound); assertEquals(0.65, draft.warningVolume);
+        assertFalse(draft.renderDistanceEnabled); assertEquals(8, draft.renderDistance);
         assertFalse(draft.exitOnFocusRegain); assertFalse(draft.showTimerTitle);
         assertEquals(ClientConfig.HudAnchor.TOP_LEFT, draft.hudAnchor);
     }

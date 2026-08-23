@@ -3,9 +3,11 @@ package dev.theonlytazz.idlecinematics.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.theonlytazz.idlecinematics.IdleCinematics;
 import dev.theonlytazz.idlecinematics.client.camera.CameraPose;
+import dev.theonlytazz.idlecinematics.client.history.AfkSessionHistory;
 import dev.theonlytazz.idlecinematics.client.profile.TemporaryClientProfile;
 import dev.theonlytazz.idlecinematics.config.ClientConfig;
 import dev.theonlytazz.idlecinematics.core.ActivityState;
+import dev.theonlytazz.idlecinematics.core.HeldInputState;
 import dev.theonlytazz.idlecinematics.platform.mixin.CameraAccessor;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
@@ -14,6 +16,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -43,10 +47,12 @@ public final class ClientRuntime {
             VanillaGuiLayers.SPECTATOR_TOOLTIP, VanillaGuiLayers.EFFECTS, VanillaGuiLayers.BOSS_OVERLAY,
             VanillaGuiLayers.SCOREBOARD_SIDEBAR, VanillaGuiLayers.SUBTITLE_OVERLAY);
     private static final ActivityState ACTIVITY = new ActivityState();
+    private static final HeldInputState HELD_INPUT = new HeldInputState();
     private static CinematicController camera;
     private static double lastMouseX = Double.NaN;
     private static double lastMouseY = Double.NaN;
     private static boolean lastWindowActive = true;
+    private static int lastWarningSecond = -1;
 
     private ClientRuntime() {}
 
@@ -81,9 +87,13 @@ public final class ClientRuntime {
         boolean usable = minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()
                 && !minecraft.player.isRemoved() && ((settings && ACTIVITY.mode() == ActivityState.Mode.SUSPENDED)
                 || ((minecraft.screen == null || chat) && !minecraft.isPaused()));
+        boolean inputHeld = usable && HELD_INPUT.anyHeld();
+        if (inputHeld) activity(minecraft);
+        boolean enabled = ClientConfig.ENABLED.getAsBoolean();
         int countdown = ClientConfig.COUNTDOWN_ENABLED.getAsBoolean() ? ClientConfig.COUNTDOWN_SECONDS.getAsInt() * 20 : 0;
-        handleTransition(minecraft, ACTIVITY.tick(usable, ClientConfig.ENABLED.getAsBoolean(),
+        if (!inputHeld || !enabled) handleTransition(minecraft, ACTIVITY.tick(usable, enabled,
                 ClientConfig.AFK_TIMEOUT_SECONDS.getAsInt() * 20, countdown));
+        updateCountdownWarning(minecraft);
         if (ACTIVITY.mode() == ActivityState.Mode.ENTERING) begin(minecraft);
         if (ACTIVITY.isRendering()) camera().tick(minecraft);
     }
@@ -95,15 +105,33 @@ public final class ClientRuntime {
             double x = minecraft.mouseHandler.xpos(); double y = minecraft.mouseHandler.ypos();
             if (!Double.isNaN(lastMouseX) && (Math.abs(x - lastMouseX) > 0.25 || Math.abs(y - lastMouseY) > 0.25)) activity(minecraft);
             lastMouseX = x; lastMouseY = y;
-        } else { lastMouseX = Double.NaN; lastMouseY = Double.NaN; }
+        } else { lastMouseX = Double.NaN; lastMouseY = Double.NaN; HELD_INPUT.clear(); }
         lastWindowActive = active;
     }
 
     @SubscribeEvent static void onKey(InputEvent.Key event) {
-        if (event.getAction() == InputConstants.PRESS && !FORCE.matches(event.getKeyEvent())
-                && !TOGGLE.matches(event.getKeyEvent()) && !SETTINGS.matches(event.getKeyEvent())) activity(Minecraft.getInstance());
+        if (event.getAction() == InputConstants.RELEASE) {
+            HELD_INPUT.releaseKey(event.getKey());
+            return;
+        }
+        boolean idleControl = FORCE.matches(event.getKeyEvent()) || TOGGLE.matches(event.getKeyEvent())
+                || SETTINGS.matches(event.getKeyEvent());
+        HELD_INPUT.pressKey(event.getKey(), idleControl);
+        if (!idleControl && (event.getAction() == InputConstants.PRESS || event.getAction() == GLFW.GLFW_REPEAT))
+            activity(Minecraft.getInstance());
     }
-    @SubscribeEvent static void onMouseButton(InputEvent.MouseButton.Pre event) { if (event.getAction() == InputConstants.PRESS) activity(Minecraft.getInstance()); }
+    @SubscribeEvent static void onMouseButton(InputEvent.MouseButton.Pre event) {
+        if (event.getAction() == InputConstants.RELEASE) {
+            HELD_INPUT.releaseMouseButton(event.getButton());
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        net.minecraft.client.input.MouseButtonEvent mouseEvent = new net.minecraft.client.input.MouseButtonEvent(
+                minecraft.mouseHandler.xpos(), minecraft.mouseHandler.ypos(), event.getMouseButtonInfo());
+        boolean idleControl = FORCE.matchesMouse(mouseEvent) || TOGGLE.matchesMouse(mouseEvent) || SETTINGS.matchesMouse(mouseEvent);
+        HELD_INPUT.pressMouseButton(event.getButton(), idleControl);
+        if (!idleControl && (event.getAction() == InputConstants.PRESS || event.getAction() == GLFW.GLFW_REPEAT)) activity(minecraft);
+    }
     @SubscribeEvent static void onScroll(InputEvent.MouseScrollingEvent event) { activity(Minecraft.getInstance()); }
 
     @SubscribeEvent static void hideVanillaLayer(RenderGuiLayerEvent.Pre event) {
@@ -158,6 +186,17 @@ public final class ClientRuntime {
         if (minecraft.screen instanceof IdleSettingsView && ACTIVITY.mode() == ActivityState.Mode.SUSPENDED) return;
         handleTransition(minecraft, ACTIVITY.activity());
     }
+    private static void updateCountdownWarning(Minecraft minecraft) {
+        if (ACTIVITY.mode() != ActivityState.Mode.COUNTDOWN) { lastWarningSecond = -1; return; }
+        int seconds = Math.max(1, (ACTIVITY.countdownTicks() + 19) / 20);
+        if (seconds == lastWarningSecond) return;
+        lastWarningSecond = seconds;
+        if (ClientConfig.WARNING_SOUND_ENABLED.getAsBoolean() && minecraft.level != null && minecraft.player != null) {
+            float pitch = 0.85F + Math.min(3, seconds) * 0.08F;
+            minecraft.level.playLocalSound(minecraft.player, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER,
+                    ClientConfig.WARNING_VOLUME.get().floatValue(), pitch);
+        }
+    }
     private static void handleTransition(Minecraft minecraft, ActivityState.Transition transition) {
         if (transition == ActivityState.Transition.ENTER) begin(minecraft);
         else if (transition == ActivityState.Transition.EXIT) cleanup(minecraft);
@@ -165,14 +204,24 @@ public final class ClientRuntime {
     private static void begin(Minecraft minecraft) {
         if (minecraft.player == null || minecraft.level == null) { stop(minecraft); return; }
         if (minecraft.screen instanceof ChatScreen) minecraft.setScreen(null);
-        camera().start(minecraft); TemporaryClientProfile.start(minecraft); ACTIVITY.entered();
+        TemporaryClientProfile.start(minecraft); camera().start(minecraft); AfkSessionHistory.start(); ACTIVITY.entered();
     }
     private static void stop(Minecraft minecraft) { ACTIVITY.reset(); cleanup(minecraft); }
-    private static void cleanup(Minecraft minecraft) { if (camera != null) camera.stop(); TemporaryClientProfile.stop(minecraft); ACTIVITY.exited(); }
+    private static void cleanup(Minecraft minecraft) {
+        long activeTicks = ACTIVITY.activeTicks();
+        if (camera != null) camera.stop();
+        TemporaryClientProfile.stop(minecraft);
+        AfkSessionHistory.finish(activeTicks);
+        ACTIVITY.exited();
+    }
 
     public static void onSettingsApplied() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!ClientConfig.ENABLED.getAsBoolean()) stop(minecraft); else TemporaryClientProfile.sync(minecraft);
+        if (!ClientConfig.ENABLED.getAsBoolean()) stop(minecraft);
+        else {
+            TemporaryClientProfile.sync(minecraft);
+            if (ACTIVITY.isRendering()) camera().refresh(minecraft);
+        }
     }
     public static void applyCamera(Camera camera, float partialTick) {
         if (!ACTIVITY.isRendering()) return;

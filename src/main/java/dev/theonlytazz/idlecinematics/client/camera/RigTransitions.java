@@ -11,6 +11,7 @@ public final class RigTransitions {
     public static CinematicRigState prepare(CinematicRigState outgoing, CinematicRigState incoming, TransitionSpec spec) {
         if (outgoing == null || spec.type() == TransitionSpec.Type.CUT || spec.type() == TransitionSpec.Type.DAMPED) return incoming;
         return switch (spec.type()) {
+            case DISSOLVE -> outgoing;
             case MATCH_MOVE -> new CinematicRigState(incoming.anchor(), outgoing.focus(), incoming.distance(),
                     outgoing.azimuth(), incoming.elevation(), incoming.lateralOffset(), incoming.verticalOffset(),
                     incoming.roll(), incoming.cinematicFov(), incoming.subject(), incoming.yawMode());
