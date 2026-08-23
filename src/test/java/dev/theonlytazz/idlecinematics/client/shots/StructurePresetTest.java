@@ -20,7 +20,7 @@ final class StructurePresetTest {
                 CinematicContext.DayPhase.DAY, CinematicContext.Weather.CLEAR, true, 16, Optional.empty());
         CinematicStructure structure = new CinematicStructure(new NamespacedId("idlecinematics", "end_city"),
                 new NamespacedId("minecraft", "end_city"), 20, 40, 20, 59, 99, 59,
-                new Vec3(40, 76, 40), 2.2, Set.of("end", "swirl"), List.of(), List.of());
+                new Vec3(40, 76, 40), 2.2, Set.of("end", "swirl"));
         CinematicContext context = new CinematicContext(base.player(), base.dimension(), base.dayPhase(), base.enclosed(),
                 base.openSky(), base.weather(), base.fluidState(), base.lightLevel(), base.effectiveRenderDistance(),
                 base.ceilingClearance(), base.floorDrop(), base.directions(), base.nearbySubjects(), base.selectedSubject(),

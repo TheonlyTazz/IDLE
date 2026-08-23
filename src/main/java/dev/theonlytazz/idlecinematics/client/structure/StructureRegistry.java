@@ -2,7 +2,6 @@ package dev.theonlytazz.idlecinematics.client.structure;
 
 import dev.theonlytazz.idlecinematics.api.CinematicStructure;
 import dev.theonlytazz.idlecinematics.api.CinematicStructureDefinition;
-import dev.theonlytazz.idlecinematics.api.CinematicStructurePiece;
 import dev.theonlytazz.idlecinematics.core.NamespacedId;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,13 +29,12 @@ public final class StructureRegistry {
     public synchronized List<CinematicStructureDefinition> definitions() { return List.copyOf(definitions.values()); }
 
     public List<CinematicStructure> detect(NamespacedId structureId, int minX, int minY, int minZ,
-                                            int maxX, int maxY, int maxZ, Vec3 playerFocus,
-                                            List<CinematicStructurePiece> pieces) {
+                                            int maxX, int maxY, int maxZ, Vec3 playerFocus) {
         List<CinematicStructureDefinition> matching;
         synchronized (this) { matching = List.copyOf(definitionsByStructure.getOrDefault(structureId, List.of())); }
         List<CinematicStructure> result = new ArrayList<>();
         for (CinematicStructureDefinition definition : matching) {
-            definition.detect(structureId, minX, minY, minZ, maxX, maxY, maxZ, playerFocus, pieces).ifPresent(result::add);
+            definition.detect(structureId, minX, minY, minZ, maxX, maxY, maxZ, playerFocus).ifPresent(result::add);
         }
         return List.copyOf(result);
     }
