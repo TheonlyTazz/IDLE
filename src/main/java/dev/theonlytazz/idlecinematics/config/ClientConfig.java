@@ -6,6 +6,7 @@ public final class ClientConfig {
     public enum ShotMode { DYNAMIC, PLAYER_FOCUSED, ENVIRONMENT_FOCUSED, CLASSIC }
     public enum HudPolicy { SHOW_ALL, HIDE_VANILLA }
     public enum HudAnchor { CENTER, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
+    public enum AnalysisQuality { PERFORMANCE, BALANCED, QUALITY }
 
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
     public static final ModConfigSpec.BooleanValue ENABLED = BUILDER.comment("Enable automatic activation")
@@ -27,6 +28,9 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue HIDE_HUD = BUILDER.define("hideHud", true);
     public static final ModConfigSpec.BooleanValue INCLUDE_ENTITIES = BUILDER.comment("Allow shots to feature nearby living entities")
             .define("includeNearbyEntities", true);
+    public static final ModConfigSpec.EnumValue<AnalysisQuality> ANALYSIS_QUALITY = BUILDER
+            .comment("Bounded scene-analysis budget; safety checks remain enabled in every mode")
+            .defineEnum("analysisQuality", AnalysisQuality.BALANCED);
     public static final ModConfigSpec.BooleanValue SHOW_DEBUG_PRESET = BUILDER.comment("Show the selected shot pool and preset while cinematic mode is active")
             .define("showDebugPreset", false);
     public static final ModConfigSpec.BooleanValue COUNTDOWN_ENABLED = BUILDER.define("countdownEnabled", true);
@@ -48,6 +52,9 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue CELESTIAL_POOL_ENABLED = BUILDER.define("celestialShotPoolEnabled", true);
     public static final ModConfigSpec.BooleanValue FPS_CAP_ENABLED = BUILDER.define("fpsCapEnabled", false);
     public static final ModConfigSpec.IntValue FPS_CAP = BUILDER.defineInRange("fpsCap", 30, 10, 260);
+    public static final ModConfigSpec.BooleanValue MAINTAIN_CINEMATIC_RENDERING = BUILDER
+            .comment("Keep rendering cinematic frames while Minecraft is inactive or unfocused")
+            .define("maintainCinematicRendering", false);
     public static final ModConfigSpec.BooleanValue RENDER_DISTANCE_PROFILE_ENABLED = BUILDER.define("renderDistanceProfileEnabled", false);
     public static final ModConfigSpec.IntValue RENDER_DISTANCE = BUILDER.defineInRange("cinematicRenderDistance", 8, 2, 64);
     public static final ModConfigSpec.BooleanValue CINEMATIC_FOV_ENABLED = BUILDER.define("cinematicFovEnabled", false);

@@ -63,12 +63,19 @@ final class IdleSettingsSectionScreen extends Screen implements IdleSettingsView
             case PROFILES -> {
                 toggle(left, y, "fps_profile", draft.fpsCapEnabled, value -> draft.fpsCapEnabled = value);
                 slider(right, y, "fps_cap", draft.fpsCap, 10, 260, 5, value -> draft.fpsCap = (int) value, " fps");
-                toggle(left, y + 24, "render_distance_profile", draft.renderDistanceEnabled, value -> draft.renderDistanceEnabled = value);
-                slider(right, y + 24, "render_distance", draft.renderDistance, 2, 64, 1, value -> draft.renderDistance = (int) value, " chunks");
-                toggle(left, y + 48, "fov_profile", draft.fovEnabled, value -> draft.fovEnabled = value);
-                slider(right, y + 48, "fov", draft.fov, 30, 110, 1, value -> draft.fov = (int) value, "°");
-                toggle(left, y + 72, "audio_profile", draft.audioEnabled, value -> draft.audioEnabled = value);
-                slider(right, y + 72, "volume", draft.masterVolume * 100, 0, 100, 5, value -> draft.masterVolume = value / 100, "%");
+                toggle(left, y + 24, "maintain_rendering", draft.maintainCinematicRendering,
+                        value -> draft.maintainCinematicRendering = value);
+                toggle(left, y + 48, "render_distance_profile", draft.renderDistanceEnabled, value -> draft.renderDistanceEnabled = value);
+                slider(right, y + 48, "render_distance", draft.renderDistance, 2, 64, 1, value -> draft.renderDistance = (int) value, " chunks");
+                toggle(left, y + 72, "fov_profile", draft.fovEnabled, value -> draft.fovEnabled = value);
+                slider(right, y + 72, "fov", draft.fov, 30, 110, 1, value -> draft.fov = (int) value, "°");
+                toggle(left, y + 96, "audio_profile", draft.audioEnabled, value -> draft.audioEnabled = value);
+                slider(right, y + 96, "volume", draft.masterVolume * 100, 0, 100, 5, value -> draft.masterVolume = value / 100, "%");
+                addRenderableWidget(CycleButton.<ClientConfig.AnalysisQuality>builder(value -> Component.translatable(
+                                "idlecinematics.analysis_quality." + value.name().toLowerCase(Locale.ROOT)))
+                        .withInitialValue(draft.analysisQuality)
+                        .withValues(List.of(ClientConfig.AnalysisQuality.values())).create(left, y + 120, 150, 20,
+                                label("analysis_quality"), (button, value) -> draft.analysisQuality = value));
             }
             case HISTORY -> { /* Read-only session data is rendered below. */ }
         }

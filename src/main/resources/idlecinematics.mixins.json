@@ -2,7 +2,9 @@
   "required": true,
   "minVersion": "0.8",
   "package": "dev.theonlytazz.idlecinematics.platform.mixin",
+  "plugin": "dev.theonlytazz.idlecinematics.platform.mixin.IdleMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["CameraAccessor", "CameraMixin", "EntityRendererMixin", "GameRendererMixin"],
+  "client": ["CameraAccessor", "CameraMixin", "DynamicFpsCompatibilityMixin", "EntityRendererMixin",
+    "GameRendererMixin"],
   "injectors": {"defaultRequire": 1}
 }

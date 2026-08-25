@@ -19,14 +19,12 @@ import java.util.Optional;
 /** Scans block entities from already-loaded chunks; it never requests or generates a chunk. */
 public final class LandmarkScanner {
     static final double MAX_RADIUS = 48.0;
-    private static final int MAX_RESULTS = 64;
-    private static final int MAX_MATCHING_BLOCK_ENTITIES = 256;
     private final LandmarkRegistry registry;
 
     public LandmarkScanner() { this(LandmarkRegistry.active()); }
     LandmarkScanner(LandmarkRegistry registry) { this.registry = registry; }
 
-    public List<CinematicLandmark> scan(ClientLevel level, Vec3 origin) {
+    public ScanResult scan(ClientLevel level, Vec3 origin, int maximumCandidates, int maximumResults) {
         int centerX = BlockPos.containing(origin).getX() >> 4;
         int centerZ = BlockPos.containing(origin).getZ() >> 4;
         int chunkRadius = (int) Math.ceil(MAX_RADIUS / 16.0);
@@ -45,7 +43,8 @@ public final class LandmarkScanner {
                     if (distance > MAX_RADIUS) continue;
                     NamespacedId blockId = NamespacedId.parse(BuiltInRegistries.BLOCK.getKey(blockEntity.getBlockState().getBlock()).toString());
                     if (!registry.recognizes(blockId)) continue;
-                    if (matchingCandidates++ >= MAX_MATCHING_BLOCK_ENTITIES) break scan;
+                    if (matchingCandidates >= maximumCandidates) break scan;
+                    matchingCandidates++;
                     LandmarkCandidate candidate = new LandmarkCandidate(level, position, blockEntity.getBlockState(),
                             Optional.of(blockEntity), blockId);
                     for (CinematicLandmark landmark : registry.detect(candidate, distance)) {
@@ -55,8 +54,14 @@ public final class LandmarkScanner {
                 }
             }
         }
-        return found.stream().sorted(Comparator.comparingDouble(ScoredLandmark::effectiveScore).reversed())
-                .limit(MAX_RESULTS).map(ScoredLandmark::landmark).toList();
+        List<CinematicLandmark> results = found.stream()
+                .sorted(Comparator.comparingDouble(ScoredLandmark::effectiveScore).reversed())
+                .limit(maximumResults).map(ScoredLandmark::landmark).toList();
+        return new ScanResult(results, matchingCandidates);
+    }
+
+    public record ScanResult(List<CinematicLandmark> landmarks, int candidatesVisited) {
+        public ScanResult { landmarks = List.copyOf(landmarks); }
     }
 
     private record ScoredLandmark(CinematicLandmark landmark, double effectiveScore) {}

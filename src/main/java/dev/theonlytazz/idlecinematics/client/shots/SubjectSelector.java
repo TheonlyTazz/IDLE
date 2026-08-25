@@ -17,8 +17,13 @@ public final class SubjectSelector {
 
     public CinematicSubject select(List<Candidate> candidates, CinematicSubject fallback, Vec3 viewer,
                                    Predicate<Candidate> visible, RandomGenerator random) {
+        return select(candidates, fallback, viewer, visible, random, 64);
+    }
+
+    public CinematicSubject select(List<Candidate> candidates, CinematicSubject fallback, Vec3 viewer,
+                                   Predicate<Candidate> visible, RandomGenerator random, int maximumCandidates) {
         List<Scored> scored = new ArrayList<>();
-        candidates.stream().limit(64).filter(Candidate::valid).filter(visible).forEach(candidate -> {
+        candidates.stream().limit(Math.max(0, maximumCandidates)).filter(Candidate::valid).filter(visible).forEach(candidate -> {
             double distance = Math.sqrt(candidate.subject().focus().distanceToSqr(viewer));
             double usefulness = 1.0 / (1.0 + Math.abs(distance - 16.0) / 16.0);
             double history = candidate.subject().entityId().map(id -> recent.contains(id) ? 0.3 : 1.0).orElse(1.0);

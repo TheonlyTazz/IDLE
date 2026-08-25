@@ -20,6 +20,7 @@ public final class ShotDirector {
     private final Deque<NamespacedId> recent = new ArrayDeque<>();
     private String lastCategory;
     private int categoryStreak;
+    private boolean lastUsedEligibilityFallback;
 
     public ShotDirector(ShotRegistry registry, RandomGenerator random) {
         this(registry, random, preset -> true);
@@ -35,6 +36,7 @@ public final class ShotDirector {
         String desiredPool = desiredPool(context, mode);
         List<WeightedPreset> candidates = candidates(context, mode, desiredPool);
         if (candidates.isEmpty()) candidates = candidates(context, mode, null);
+        lastUsedEligibilityFallback = candidates.isEmpty();
         CinematicPreset selected = choose(candidates, context);
         remember(selected);
         CinematicSubject subject = selected.selectSubject(context, random);
@@ -44,7 +46,9 @@ public final class ShotDirector {
                 selected.transition(), selected.safety());
     }
 
-    public void reset() { recent.clear(); lastCategory = null; categoryStreak = 0; }
+    public boolean lastUsedEligibilityFallback() { return lastUsedEligibilityFallback; }
+
+    public void reset() { recent.clear(); lastCategory = null; categoryStreak = 0; lastUsedEligibilityFallback = false; }
 
     private List<WeightedPreset> candidates(CinematicContext context, ClientConfig.ShotMode mode, String pool) {
         List<WeightedPreset> result = new ArrayList<>();

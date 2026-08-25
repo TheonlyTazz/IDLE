@@ -9,7 +9,9 @@ import dev.theonlytazz.idlecinematics.client.camera.CameraPose;
 import dev.theonlytazz.idlecinematics.client.camera.CameraVolumeCollision;
 import dev.theonlytazz.idlecinematics.client.camera.DampedRig;
 import dev.theonlytazz.idlecinematics.client.camera.RigTransitions;
+import dev.theonlytazz.idlecinematics.client.diagnostics.CinematicDiagnosticSnapshot;
 import dev.theonlytazz.idlecinematics.client.scene.SceneAnalyzer;
+import dev.theonlytazz.idlecinematics.client.scene.SceneAnalysisPolicy;
 import dev.theonlytazz.idlecinematics.client.shots.ShotDirector;
 import dev.theonlytazz.idlecinematics.client.shots.BoundedShotSelector;
 import dev.theonlytazz.idlecinematics.client.shots.ShotPlan;
@@ -24,11 +26,12 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.EnumSet;
+import java.util.Map;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 public final class CinematicController {
-    private static final int MAX_RESELECTION_ATTEMPTS = 3;
     private static final double TICK_SECONDS = 1.0 / 20.0;
     private static final double COLLISION_MARGIN = 0.35;
 
@@ -48,6 +51,10 @@ public final class CinematicController {
     private CinematicSubject liveSubject;
     private boolean collided;
     private Object worldIdentity;
+    private int attemptedCandidates;
+    private boolean fallbackUsed;
+    private Map<ShotRejectionReason, Integer> rejectionCounts = Map.of();
+    private SceneAnalysisPolicy analysisPolicy = SceneAnalysisPolicy.forQuality(ClientConfig.AnalysisQuality.BALANCED);
 
     public CinematicController() { this(RandomGenerator.getDefault()); }
     CinematicController(RandomGenerator random) {
@@ -75,6 +82,9 @@ public final class CinematicController {
         shotTick = 0;
         collided = false;
         worldIdentity = null;
+        attemptedCandidates = 0;
+        fallbackUsed = false;
+        rejectionCounts = Map.of();
         damping.clear();
         director.reset();
         sceneAnalyzer.reset();
@@ -132,14 +142,26 @@ public final class CinematicController {
     }
 
     private void chooseShot(Minecraft minecraft) {
+        SceneAnalysisPolicy policy = SceneAnalysisPolicy.forQuality(ClientConfig.ANALYSIS_QUALITY.get());
+        analysisPolicy = policy;
         boolean includeEntities = ClientConfig.INCLUDE_ENTITIES.getAsBoolean()
                 && ShotRegistry.active().presets().stream()
                         .anyMatch(preset -> (preset.pool().equals("entity") || preset.tags().contains("entity"))
                                 && presetEnabled(preset));
-        context = sceneAnalyzer.analyze(minecraft, includeEntities, random);
-        plan = BoundedShotSelector.choose(MAX_RESELECTION_ATTEMPTS,
+        context = sceneAnalyzer.analyze(minecraft, includeEntities, random, policy);
+        BoundedShotSelector.Selection<ShotPlan, ShotRejectionReason> selection = BoundedShotSelector.chooseDetailed(
+                policy.shotAttempts(),
                 () -> director.next(context, ClientConfig.SHOT_MODE.get(), ClientConfig.SHOT_DURATION_SECONDS.getAsInt() * 20),
-                candidate -> validPlan(minecraft, candidate), () -> guaranteedFallback(context));
+                candidate -> validatePlan(minecraft, candidate, policy.pathSafetySamples()), () -> guaranteedFallback(context));
+        plan = selection.value();
+        attemptedCandidates = selection.attempts();
+        fallbackUsed = selection.fallbackUsed() || director.lastUsedEligibilityFallback();
+        if (director.lastUsedEligibilityFallback()) {
+            var counts = new java.util.EnumMap<ShotRejectionReason, Integer>(ShotRejectionReason.class);
+            counts.putAll(selection.rejectionCounts());
+            counts.merge(ShotRejectionReason.NO_ELIGIBLE_PRESET, 1, Integer::sum);
+            rejectionCounts = Map.copyOf(counts);
+        } else rejectionCounts = selection.rejectionCounts();
         shotTick = 0;
         liveSubject = plan.subject();
         transitionOrigin = null;
@@ -160,19 +182,37 @@ public final class CinematicController {
         if (minecraft.player != null && minecraft.level != null && plan != null) chooseShot(minecraft);
     }
 
-    private boolean validPlan(Minecraft minecraft, ShotPlan candidate) {
-        for (double sample : new double[]{0.0, 0.5, 1.0}) {
+    private BoundedShotSelector.Validation<ShotRejectionReason> validatePlan(Minecraft minecraft, ShotPlan candidate,
+                                                                            int samples) {
+        EnumSet<ShotRejectionReason> reasons = EnumSet.noneOf(ShotRejectionReason.class);
+        if ((candidate.subject().type() == CinematicSubject.Type.ENTITY
+                && sceneAnalyzer.updateEntitySubject(minecraft, candidate.subject()).isEmpty())) {
+            reasons.add(ShotRejectionReason.INVALID_SUBJECT);
+        }
+        for (int index = 0; index < samples; index++) {
+            double sample = index / (double) (samples - 1);
             CinematicRigState rig = constrain(candidate.motion().sample(sample, sample * candidate.durationTicks() * TICK_SECONDS), candidate.safety());
             Vec3 position = rig.resolvePosition(ClientConfig.CAMERA_DISTANCE.getAsDouble());
+            if (minecraft.level == null || !minecraft.level.getChunkSource().hasChunk(
+                    net.minecraft.util.Mth.floor(position.x) >> 4, net.minecraft.util.Mth.floor(position.z) >> 4)) {
+                reasons.add(ShotRejectionReason.UNAVAILABLE_CHUNK);
+                continue;
+            }
             double subjectClearance = subjectClearance(candidate, rig.focus(), position);
             CameraVolumeCollision.Result result = collision(minecraft, rig.focus(), position,
                     candidate.safety().collisionRadius(), subjectClearance);
-            if (result.distance() < candidate.safety().minimumDistance()) return false;
+            if (result.distance() < candidate.safety().minimumDistance()) {
+                reasons.add(ShotRejectionReason.MINIMUM_DISTANCE);
+                if (result.collided()) reasons.add(ShotRejectionReason.COLLISION);
+            }
             Vec3 visibilityTarget = clearancePoint(rig.focus(), result.position(), subjectClearance);
-            if (!visible(minecraft, result.position(), visibilityTarget, candidate.safety().obstructionTolerance())) return false;
-            if (!fluidAllowed(minecraft, result.position(), candidate.safety().fluidPolicy())) return false;
+            if (!visible(minecraft, result.position(), visibilityTarget, candidate.safety().obstructionTolerance()))
+                reasons.add(ShotRejectionReason.OBSTRUCTION);
+            if (!fluidAllowed(minecraft, result.position(), candidate.safety().fluidPolicy()))
+                reasons.add(ShotRejectionReason.DISALLOWED_FLUID);
         }
-        return true;
+        return reasons.isEmpty() ? BoundedShotSelector.Validation.accept()
+                : BoundedShotSelector.Validation.rejected(reasons);
     }
 
     private static boolean fluidAllowed(Minecraft minecraft, Vec3 position, dev.theonlytazz.idlecinematics.api.SafetyPolicy.FluidPolicy policy) {
@@ -281,6 +321,32 @@ public final class CinematicController {
                 + " | " + (plan.preset().tags().contains("landmark")
                         ? context.selectedLandmark().map(landmark -> landmark.typeId().toString()).orElse("landmark")
                         : context.enclosed() ? "cave" : context.dimension().name().toLowerCase());
+    }
+    public CinematicDiagnosticSnapshot diagnostics(String mode, boolean renderContinuity, int effectiveFpsLimit,
+                                                    boolean dynamicFpsPresent, boolean dynamicFpsBridgeActive) {
+        var usage = sceneAnalyzer.lastUsage();
+        Map<String, Integer> namedRejections = rejectionCounts.entrySet().stream().collect(java.util.stream.Collectors.toMap(
+                entry -> entry.getKey().name().toLowerCase(java.util.Locale.ROOT), Map.Entry::getValue,
+                Integer::sum, java.util.LinkedHashMap::new));
+        String presetId = plan == null ? "none" : plan.presetId();
+        String pool = plan == null ? "none" : plan.pool();
+        String transition = plan == null ? "none" : effectiveTransition(plan.transition()).type().name().toLowerCase(java.util.Locale.ROOT);
+        String subjectType = plan == null ? "none" : plan.subject().type().name().toLowerCase(java.util.Locale.ROOT);
+        Optional<String> subjectId = plan == null ? Optional.empty() : plan.subject().entityId().map(UUID::toString);
+        CinematicContext.DimensionKind dimension = context == null ? CinematicContext.DimensionKind.OTHER : context.dimension();
+        return new CinematicDiagnosticSnapshot(mode, presetId, pool, transition, subjectType, subjectId, dimension,
+                context != null && context.enclosed(), context != null && context.openSky(),
+                context == null ? CinematicContext.Weather.CLEAR : context.weather(),
+                context == null ? CinematicContext.FluidState.DRY : context.fluidState(), context == null ? 0 : context.lightLevel(),
+                context == null ? Optional.empty() : context.selectedLandmark().map(value -> value.typeId().toString()),
+                collided, fallbackUsed, attemptedCandidates, namedRejections, ClientConfig.ANALYSIS_QUALITY.get(),
+                usage.entityCandidates(), usage.landmarkCandidates(), usage.landmarkResults(), analysisPolicy.pathSafetySamples(),
+                renderContinuity, effectiveFpsLimit, dynamicFpsPresent, dynamicFpsBridgeActive);
+    }
+
+    public enum ShotRejectionReason {
+        MINIMUM_DISTANCE, COLLISION, OBSTRUCTION, DISALLOWED_FLUID, UNAVAILABLE_CHUNK, INVALID_SUBJECT,
+        NO_ELIGIBLE_PRESET
     }
     public boolean requiresPlayer() { return plan != null && (plan.subject().type() == CinematicSubject.Type.PLAYER || plan.preset().tags().contains("player")); }
     public Optional<UUID> entitySubjectId() { return plan == null || plan.subject().type() != CinematicSubject.Type.ENTITY ? Optional.empty() : plan.subject().entityId(); }
