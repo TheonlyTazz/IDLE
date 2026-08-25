@@ -5,6 +5,8 @@ import dev.theonlytazz.idlecinematics.IdleCinematics;
 import dev.theonlytazz.idlecinematics.client.camera.CameraPose;
 import dev.theonlytazz.idlecinematics.client.history.AfkSessionHistory;
 import dev.theonlytazz.idlecinematics.client.profile.TemporaryClientProfile;
+import dev.theonlytazz.idlecinematics.client.render.CinematicRenderPolicy;
+import dev.theonlytazz.idlecinematics.client.render.RenderCompatibilityMonitor;
 import dev.theonlytazz.idlecinematics.config.ClientConfig;
 import dev.theonlytazz.idlecinematics.core.ActivityState;
 import dev.theonlytazz.idlecinematics.core.HeldInputState;
@@ -96,6 +98,7 @@ public final class ClientRuntime {
         updateCountdownWarning(minecraft);
         if (ACTIVITY.mode() == ActivityState.Mode.ENTERING) begin(minecraft);
         if (ACTIVITY.isRendering()) camera().tick(minecraft);
+        RenderCompatibilityMonitor.tick(cinematicRenderDecision().maintainEveryFrame());
     }
 
     private static void pollFocusAndMouse(Minecraft minecraft) {
@@ -160,7 +163,14 @@ public final class ClientRuntime {
             long seconds = ACTIVITY.activeTicks() / 20;
             text = String.format(java.util.Locale.ROOT, "%s%02d:%02d", ClientConfig.SHOW_TIMER_TITLE.getAsBoolean() ? "AFK · " : "", seconds / 60, seconds % 60);
         }
-        if (ClientConfig.SHOW_DEBUG_PRESET.getAsBoolean()) text = text.isEmpty() ? camera().debugDescription() : text + "\n" + camera().debugDescription();
+        if (ClientConfig.SHOW_DEBUG_PRESET.getAsBoolean()) {
+            var renderDecision = cinematicRenderDecision();
+            String diagnostics = String.join("\n", camera().diagnostics(ACTIVITY.mode().name().toLowerCase(java.util.Locale.ROOT),
+                    renderDecision.maintainEveryFrame(), renderDecision.effectiveFpsLimit(),
+                    RenderCompatibilityMonitor.dynamicFpsPresent(),
+                    RenderCompatibilityMonitor.dynamicFpsBridgeActive()).lines());
+            text = text.isEmpty() ? diagnostics : text + "\n" + diagnostics;
+        }
         if (!text.isEmpty()) drawAnchored(graphics, minecraft, text);
     }
 
@@ -231,6 +241,12 @@ public final class ClientRuntime {
         access.idlecinematics$setDetached(true);
     }
     public static boolean isCinematicActive() { return ACTIVITY.isRendering(); }
+    public static CinematicRenderPolicy.Decision cinematicRenderDecision() {
+        Minecraft minecraft = Minecraft.getInstance();
+        int configuredLimit = minecraft.options == null ? 260 : minecraft.options.framerateLimit().get();
+        return CinematicRenderPolicy.evaluate(ClientConfig.MAINTAIN_CINEMATIC_RENDERING.getAsBoolean(), ACTIVITY.mode(),
+                ClientConfig.FPS_CAP_ENABLED.getAsBoolean(), ClientConfig.FPS_CAP.getAsInt(), configuredLimit);
+    }
     public static boolean shouldForceRenderPlayer() { return ACTIVITY.isRendering() && camera().requiresPlayer(); }
     public static Optional<UUID> entitySubjectId() { return ACTIVITY.isRendering() ? camera().entitySubjectId() : Optional.empty(); }
     private static CinematicController camera() { if (camera == null) camera = new CinematicController(); return camera; }

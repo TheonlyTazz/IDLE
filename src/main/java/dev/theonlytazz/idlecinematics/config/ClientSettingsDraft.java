@@ -15,6 +15,7 @@ public final class ClientSettingsDraft {
     public double transitionIntensity;
     public boolean hideHud;
     public boolean includeEntities;
+    public ClientConfig.AnalysisQuality analysisQuality;
     public boolean debug;
     public boolean countdownEnabled;
     public int countdownSeconds;
@@ -33,6 +34,7 @@ public final class ClientSettingsDraft {
     public boolean celestialPool;
     public boolean fpsCapEnabled;
     public int fpsCap;
+    public boolean maintainCinematicRendering;
     public boolean renderDistanceEnabled;
     public int renderDistance;
     public boolean fovEnabled;
@@ -52,6 +54,7 @@ public final class ClientSettingsDraft {
         draft.transitionIntensity = ClientConfig.TRANSITION_INTENSITY.getAsDouble();
         draft.hideHud = ClientConfig.HIDE_HUD.getAsBoolean();
         draft.includeEntities = ClientConfig.INCLUDE_ENTITIES.getAsBoolean();
+        draft.analysisQuality = ClientConfig.ANALYSIS_QUALITY.get();
         draft.debug = ClientConfig.SHOW_DEBUG_PRESET.getAsBoolean();
         draft.countdownEnabled = ClientConfig.COUNTDOWN_ENABLED.getAsBoolean();
         draft.countdownSeconds = ClientConfig.COUNTDOWN_SECONDS.getAsInt();
@@ -70,6 +73,7 @@ public final class ClientSettingsDraft {
         draft.celestialPool = ClientConfig.CELESTIAL_POOL_ENABLED.getAsBoolean();
         draft.fpsCapEnabled = ClientConfig.FPS_CAP_ENABLED.getAsBoolean();
         draft.fpsCap = ClientConfig.FPS_CAP.getAsInt();
+        draft.maintainCinematicRendering = ClientConfig.MAINTAIN_CINEMATIC_RENDERING.getAsBoolean();
         draft.renderDistanceEnabled = ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.getAsBoolean();
         draft.renderDistance = ClientConfig.RENDER_DISTANCE.getAsInt();
         draft.fovEnabled = ClientConfig.CINEMATIC_FOV_ENABLED.getAsBoolean();
@@ -100,7 +104,7 @@ public final class ClientSettingsDraft {
     }
 
     public void resetSceneDefaults() {
-        includeEntities = true; resetPresetDefaults();
+        includeEntities = true; analysisQuality = ClientConfig.AnalysisQuality.BALANCED; resetPresetDefaults();
         playerPool = true; landscapePool = true; entityPool = true; celestialPool = true;
     }
 
@@ -116,7 +120,7 @@ public final class ClientSettingsDraft {
     public void resetDebugDefaults() { debug = false; }
 
     public void resetProfileDefaults() {
-        fpsCapEnabled = false; fpsCap = 30; fovEnabled = false; fov = 55;
+        fpsCapEnabled = false; fpsCap = 30; maintainCinematicRendering = false; fovEnabled = false; fov = 55;
         renderDistanceEnabled = false; renderDistance = 8;
         audioEnabled = false; masterVolume = 0.35;
     }
@@ -158,6 +162,7 @@ public final class ClientSettingsDraft {
         ClientConfig.SHOT_MODE.set(shotMode); ClientConfig.CAMERA_DISTANCE.set(cameraDistance);
         ClientConfig.SMOOTH_TRANSITIONS.set(smoothTransitions); ClientConfig.TRANSITION_INTENSITY.set(transitionIntensity);
         ClientConfig.HIDE_HUD.set(hideHud); ClientConfig.INCLUDE_ENTITIES.set(includeEntities);
+        ClientConfig.ANALYSIS_QUALITY.set(analysisQuality);
         ClientConfig.SHOW_DEBUG_PRESET.set(debug); ClientConfig.COUNTDOWN_ENABLED.set(countdownEnabled);
         ClientConfig.COUNTDOWN_SECONDS.set(countdownSeconds); ClientConfig.EXIT_ON_FOCUS_REGAIN.set(exitOnFocusRegain);
         ClientConfig.WARNING_SOUND_ENABLED.set(warningSound); ClientConfig.WARNING_VOLUME.set(warningVolume);
@@ -168,6 +173,7 @@ public final class ClientSettingsDraft {
         ClientConfig.PLAYER_POOL_ENABLED.set(playerPool); ClientConfig.LANDSCAPE_POOL_ENABLED.set(landscapePool);
         ClientConfig.ENTITY_POOL_ENABLED.set(entityPool); ClientConfig.CELESTIAL_POOL_ENABLED.set(celestialPool);
         ClientConfig.FPS_CAP.set(fpsCap); ClientConfig.CINEMATIC_FOV_ENABLED.set(fovEnabled);
+        ClientConfig.MAINTAIN_CINEMATIC_RENDERING.set(maintainCinematicRendering);
         ClientConfig.RENDER_DISTANCE_PROFILE_ENABLED.set(renderDistanceEnabled); ClientConfig.RENDER_DISTANCE.set(renderDistance);
         ClientConfig.CINEMATIC_FOV.set(fov); ClientConfig.AUDIO_PROFILE_ENABLED.set(audioEnabled);
         ClientConfig.MASTER_VOLUME.set(masterVolume); ClientConfig.SPEC.save();

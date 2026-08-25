@@ -33,6 +33,17 @@ final class SelectionTest {
         assertEquals("fallback", selected); assertEquals(3, calls.get());
     }
 
+    @Test void detailedSelectionCountsEveryRejectionReasonAndFallback() {
+        AtomicInteger calls = new AtomicInteger();
+        var selected = BoundedShotSelector.chooseDetailed(2, calls::incrementAndGet,
+                value -> BoundedShotSelector.Validation.rejected(Set.of("collision", "obstruction")), () -> 99);
+        assertEquals(99, selected.value());
+        assertEquals(2, selected.attempts());
+        assertTrue(selected.fallbackUsed());
+        assertEquals(2, selected.rejectionCounts().get("collision"));
+        assertEquals(2, selected.rejectionCounts().get("obstruction"));
+    }
+
     @Test void builtInsContainCorrectCaveFallbackAndContextConstraints() {
         ShotRegistry registry = ShotRegistry.createBuiltIns();
         assertNotNull(registry.require(new NamespacedId("idlecinematics", "cave_close_portrait")));
@@ -72,6 +83,20 @@ final class SelectionTest {
         SubjectSelector selector = new SubjectSelector();
         assertSame(fallback, selector.select(java.util.List.of(new SubjectSelector.Candidate(entity, false, 1)),
                 fallback, Vec3.ZERO, candidate -> true, new Random(1)));
+    }
+
+    @Test void subjectSelectionHonorsTheProvidedAnalysisBudget() {
+        CinematicSubject fallback = new CinematicSubject(CinematicSubject.Type.WORLD_POSITION, Optional.empty(), Vec3.ZERO, 0, 0);
+        AtomicInteger visibilityChecks = new AtomicInteger();
+        java.util.List<SubjectSelector.Candidate> candidates = java.util.stream.IntStream.range(0, 20)
+                .mapToObj(index -> new CinematicSubject(CinematicSubject.Type.ENTITY,
+                        Optional.of(new java.util.UUID(0, index + 1)), new Vec3(index + 1, 0, 0), 1, 0))
+                .map(subject -> new SubjectSelector.Candidate(subject, true, 1)).toList();
+        new SubjectSelector().select(candidates, fallback, Vec3.ZERO, candidate -> {
+            visibilityChecks.incrementAndGet();
+            return true;
+        }, new Random(1), 4);
+        assertEquals(4, visibilityChecks.get());
     }
 
     private static CinematicPreset simple(String id, double score) {

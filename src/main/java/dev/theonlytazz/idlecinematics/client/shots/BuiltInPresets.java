@@ -4,6 +4,7 @@ import dev.theonlytazz.idlecinematics.IdleCinematics;
 import dev.theonlytazz.idlecinematics.api.CameraMotion;
 import dev.theonlytazz.idlecinematics.api.CinematicContext;
 import dev.theonlytazz.idlecinematics.api.CinematicPreset;
+import dev.theonlytazz.idlecinematics.api.CinematicMotions;
 import dev.theonlytazz.idlecinematics.api.CinematicRigState;
 import dev.theonlytazz.idlecinematics.api.CinematicSubject;
 import dev.theonlytazz.idlecinematics.api.SafetyPolicy;
@@ -42,6 +43,8 @@ public final class BuiltInPresets {
         presets.add(preset("rain_silhouette", "landscape", tags("environment", "weather"),
                 context -> context.weather() == CinematicContext.Weather.CLEAR ? 0.0 : 1.7,
                 Motion.PARALLAX, TransitionSpec.damped(0.6), SafetyPolicy.standard()));
+        presets.add(preset("hillside_thread", "landscape", tags("environment", "wide", "open_sky", "rail"), wide(),
+                Motion.OPEN_RAIL, TransitionSpec.matchMove(), SafetyPolicy.standard()));
 
         presets.add(preset("entity_two_shot", "entity", tags("environment", "entity"), entity(), Motion.TWO_SHOT, TransitionSpec.matchMove(), SafetyPolicy.standard()));
         presets.add(preset("entity_portrait", "entity", tags("environment", "entity", "close"), entity(), Motion.HELICAL_PORTRAIT, TransitionSpec.damped(0.55), SafetyPolicy.standard()));
@@ -52,10 +55,14 @@ public final class BuiltInPresets {
                 Motion.LANDMARK_REVEAL, TransitionSpec.matchMove(), landmarkSafety()));
         presets.add(preset("landmark_crane", "landmark", tags("environment", "landmark", "wide"), landmarkWide(),
                 Motion.LANDMARK_CRANE, TransitionSpec.damped(0.8), landmarkSafety()));
+        presets.add(preset("landmark_weave", "landmark", tags("environment", "landmark", "rail"), landmark(),
+                Motion.LANDMARK_RAIL, TransitionSpec.matchMove(), landmarkSafety()));
 
         presets.add(preset("cave_passage", "cave", tags("player", "cave", "close"), cave(), Motion.EXPEDITION, TransitionSpec.damped(0.45), SafetyPolicy.cave()));
         presets.add(preset("cave_wall_detail", "cave", tags("environment", "cave", "close"), cave(), Motion.ISOMETRIC_HOLD, TransitionSpec.damped(0.4), SafetyPolicy.cave()));
         presets.add(preset("cave_close_portrait", "cave", tags("player", "cave", "close"), cave(), Motion.TIGHT_ORBIT, TransitionSpec.damped(0.35), SafetyPolicy.cave()));
+        presets.add(preset("cave_ribbon", "cave", tags("player", "cave", "close", "rail"), cave(),
+                Motion.CAVE_RAIL, TransitionSpec.damped(0.45), SafetyPolicy.cave()));
 
         presets.add(preset("nether_ridge", "nether", tags("environment", "nether"), dimension(CinematicContext.DimensionKind.NETHER), Motion.TERRAIN_SCOUT, TransitionSpec.matchMove(), dimensionSafety(10.0)));
         presets.add(preset("nether_passage", "nether", tags("player", "nether"), dimension(CinematicContext.DimensionKind.NETHER), Motion.EXPEDITION, TransitionSpec.damped(0.55), dimensionSafety(8.0)));
@@ -113,13 +120,27 @@ public final class BuiltInPresets {
     private enum Motion {
         ORBIT, TIGHT_ORBIT, CROWN_ORBIT, BREATHING_ORBIT, HELICAL_PORTRAIT, ISOMETRIC_HOLD,
         HERO_SWEEP, FIGURE_EIGHT, CRANE, PARALLAX, EXPEDITION, TERRAIN_SCOUT, TWO_SHOT, CELESTIAL,
-        LANDMARK_ORBIT, LANDMARK_REVEAL, LANDMARK_CRANE;
+        LANDMARK_ORBIT, LANDMARK_REVEAL, LANDMARK_CRANE, OPEN_RAIL, LANDMARK_RAIL, CAVE_RAIL;
 
         CameraMotion create(CinematicContext context, CinematicSubject subject, RandomGenerator random) {
             double seedAngle = random.nextDouble(360.0);
             Vec3 player = context.player().focus();
             Vec3 subjectFocus = subject.focus();
             if (this == EXPEDITION) return expedition(seedAngle, subjectFocus, subject);
+            if (this == OPEN_RAIL) return CinematicMotions.splineRail(subject, List.of(
+                    new Vec3(-7.0, 2.5, -2.5), new Vec3(-3.0, 4.0, -6.5),
+                    new Vec3(3.5, 3.2, -6.0), new Vec3(7.5, 2.0, -1.5)), OptionalDouble.of(58.0));
+            if (this == LANDMARK_RAIL) {
+                double radius = landmarkDistance(subject, 1.45);
+                return CinematicMotions.splineRail(subject, List.of(
+                        new Vec3(-radius, radius * 0.18, -radius * 0.35),
+                        new Vec3(-radius * 0.3, radius * 0.32, -radius),
+                        new Vec3(radius * 0.55, radius * 0.24, -radius * 0.72),
+                        new Vec3(radius, radius * 0.12, -radius * 0.05)), OptionalDouble.of(54.0));
+            }
+            if (this == CAVE_RAIL) return CinematicMotions.splineRail(subject, List.of(
+                    new Vec3(-2.8, 0.7, -2.0), new Vec3(-1.3, 1.1, -3.2),
+                    new Vec3(1.2, 1.0, -3.0), new Vec3(2.7, 0.6, -1.8)), OptionalDouble.of(62.0));
             return (progress, elapsed) -> {
                 double p = clamp(progress);
                 double angle;
@@ -146,6 +167,7 @@ public final class BuiltInPresets {
                     case LANDMARK_ORBIT -> { angle = seedAngle + elapsed * 7.0; distance = landmarkDistance(subject, 1.25); elevation = 18.0; yawMode = CinematicRigState.YawMode.FORWARD_ONLY; }
                     case LANDMARK_REVEAL -> { angle = seedAngle + p * 32.0; distance = landmarkDistance(subject, 1.55) - p * 1.25; elevation = 9.0 + p * 13.0; lateral = (p - 0.5) * 1.5; }
                     case LANDMARK_CRANE -> { angle = seedAngle + p * 18.0; distance = landmarkDistance(subject, 1.7); elevation = 4.0 + p * 38.0; vertical = p * Math.min(3.0, subject.size() * 0.25); }
+                    case OPEN_RAIL, LANDMARK_RAIL, CAVE_RAIL -> throw new IllegalStateException("Rail motions are constructed before sampling");
                     default -> throw new IllegalStateException("Unknown motion " + this);
                 }
                 Vec3 anchor = this == TWO_SHOT ? player.lerp(subjectFocus, 0.5) : (tagsEnvironment(this) ? player : subjectFocus);

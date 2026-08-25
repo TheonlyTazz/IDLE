@@ -20,13 +20,14 @@ import java.util.random.RandomGenerator;
 
 /** Bounded, selection-time-only scene analysis. All probes remain inside loaded client chunks. */
 public final class SceneAnalyzer {
-    private static final int MAX_ENTITY_CANDIDATES = 64;
     private static final double ENTITY_RADIUS = 48.0;
     private static final Vec3[] DIRECTIONS = createDirections();
     private final SubjectSelector subjectSelector = new SubjectSelector();
     private final LandmarkScanner landmarkScanner = new LandmarkScanner();
+    private AnalysisUsage lastUsage = AnalysisUsage.empty();
 
-    public CinematicContext analyze(Minecraft minecraft, boolean includeEntities, RandomGenerator random) {
+    public CinematicContext analyze(Minecraft minecraft, boolean includeEntities, RandomGenerator random,
+                                    SceneAnalysisPolicy policy) {
         if (minecraft.player == null || minecraft.level == null) throw new IllegalStateException("No usable client world");
         Vec3 eye = minecraft.player.getEyePosition();
         Vec3 focus = minecraft.player.position().add(0.0, minecraft.player.getEyeHeight() * 0.62, 0.0);
@@ -58,11 +59,11 @@ public final class SceneAnalyzer {
         long openCount = directions.stream().filter(probe -> probe.openDistance() >= probeDistance - 0.1).count();
         boolean enclosed = dimension != CinematicContext.DimensionKind.NETHER && !openSky && (openCount <= 3 || ceiling.distance() < 4.5);
 
-        List<CinematicSubject> subjects = includeEntities ? collectSubjects(minecraft) : List.of();
+        List<CinematicSubject> subjects = includeEntities ? collectSubjects(minecraft, policy.entityCandidates()) : List.of();
         List<SubjectSelector.Candidate> candidates = subjects.stream().map(subject -> new SubjectSelector.Candidate(subject, true,
                 subject.focus().subtract(eye).normalize().dot(minecraft.player.getLookAngle()) * 0.2 + 0.2)).toList();
         CinematicSubject selected = subjectSelector.select(candidates, player, eye,
-                candidate -> unobstructed(minecraft, eye, candidate.subject().focus()), random);
+                candidate -> unobstructed(minecraft, eye, candidate.subject().focus()), random, policy.entityCandidates());
         Optional<CinematicSubject> selectedEntity = selected.type() == CinematicSubject.Type.ENTITY ? Optional.of(selected) : Optional.empty();
 
         CinematicContext.DirectionalProbe mostOpen = directions.stream().max(java.util.Comparator.comparingDouble(CinematicContext.DirectionalProbe::openDistance)).orElseThrow();
@@ -77,8 +78,11 @@ public final class SceneAnalyzer {
         CinematicContext.FluidState fluid = minecraft.player.isInLava() ? CinematicContext.FluidState.LAVA
                 : minecraft.player.isInWater() ? CinematicContext.FluidState.WATER : CinematicContext.FluidState.DRY;
         int light = minecraft.level.getMaxLocalRawBrightness(BlockPos.containing(focus));
-        List<CinematicLandmark> landmarks = landmarkScanner.scan(minecraft.level, focus);
+        LandmarkScanner.ScanResult landmarkScan = landmarkScanner.scan(minecraft.level, focus,
+                policy.landmarkCandidates(), policy.landmarkResults());
+        List<CinematicLandmark> landmarks = landmarkScan.landmarks();
         Optional<CinematicLandmark> selectedLandmark = landmarks.stream().findFirst();
+        lastUsage = new AnalysisUsage(subjects.size(), landmarkScan.candidatesVisited(), landmarks.size());
         return new CinematicContext(player, dimension, dayPhase, enclosed, openSky, weather, fluid, light,
                 renderDistance, ceiling.distance(), floor.distance(), directions, subjects, selectedEntity,
                 Optional.of(terrain), openSky ? Optional.of(celestial) : Optional.empty(), landmarks, selectedLandmark);
@@ -93,12 +97,14 @@ public final class SceneAnalyzer {
                 .map(entity -> subject.withFocus(entity.getBoundingBox().getCenter()));
     }
 
-    public void reset() { subjectSelector.reset(); }
+    public AnalysisUsage lastUsage() { return lastUsage; }
 
-    private static List<CinematicSubject> collectSubjects(Minecraft minecraft) {
+    public void reset() { subjectSelector.reset(); lastUsage = AnalysisUsage.empty(); }
+
+    private static List<CinematicSubject> collectSubjects(Minecraft minecraft, int maximumCandidates) {
         if (minecraft.player == null || minecraft.level == null) return List.of();
         return minecraft.level.getEntitiesOfClass(LivingEntity.class, minecraft.player.getBoundingBox().inflate(ENTITY_RADIUS),
-                        entity -> entity != minecraft.player && valid(entity)).stream().limit(MAX_ENTITY_CANDIDATES)
+                        entity -> entity != minecraft.player && valid(entity)).stream().limit(maximumCandidates)
                 .map(entity -> new CinematicSubject(CinematicSubject.Type.ENTITY, Optional.of(entity.getUUID()),
                         entity.getBoundingBox().getCenter(), Math.max(entity.getBbWidth(), entity.getBbHeight()),
                         entity.getDeltaMovement().length())).toList();
@@ -132,4 +138,8 @@ public final class SceneAnalyzer {
     }
 
     private record RayProbe(double distance, Optional<Vec3> hit) {}
+
+    public record AnalysisUsage(int entityCandidates, int landmarkCandidates, int landmarkResults) {
+        private static AnalysisUsage empty() { return new AnalysisUsage(0, 0, 0); }
+    }
 }
