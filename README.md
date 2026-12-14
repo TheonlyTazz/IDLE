@@ -58,6 +58,11 @@ client config schema, or multiplayer requirements.
    **Esc** on the main menu discards the draft. Resets require confirmation and
    change only the draft until you apply. Drag any numeric slider, or focus it and use Left/Right for one step.
    Home and End go to the ends of the range.
+5. Drag the title bar to move an options page or drag its bottom-right corner
+   to resize it. You can also use **Alt + arrow keys** to move and
+   **Alt + Shift + arrow keys** to resize. Returning from a submenu restores
+   the main window where you left it. Reopening Options starts with the default
+   size and position.
 
 `src/main/resources/assets/idlecinematics/stick` contains the shared layout,
 views, and stylesheet. `src/stick` has the explicit Java bindings.

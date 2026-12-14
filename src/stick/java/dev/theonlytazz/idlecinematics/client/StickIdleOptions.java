@@ -22,8 +22,7 @@ import java.util.function.*;
 final class StickIdleOptions {
     private static final String NS = "idlecinematics:";
     private static final int PAGE_SIZE = 8;
-    private static final StickUi.WindowOptions WINDOW = new StickUi.WindowOptions(
-            306, 236, 210, 124, false, false, StickUi.WindowTheme.INVENTORY);
+    static final StickUi.WindowOptions WINDOW = StickUi.WindowOptions.inventory(306, 236, 210, 124);
     private final Screen parent;
     private final ClientSettingsDraft draft = ClientSettingsDraft.snapshot();
     private Screen hub;

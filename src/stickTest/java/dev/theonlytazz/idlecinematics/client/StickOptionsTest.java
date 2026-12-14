@@ -19,6 +19,14 @@ import static org.junit.jupiter.api.Assertions.*;
 final class StickOptionsTest {
     private static final Path ASSETS = Path.of("src/main/resources/assets");
 
+    @Test void optionsWindowCanMoveAndResize() {
+        var window = StickIdleOptions.WINDOW;
+        assertTrue(window.movable());
+        assertTrue(window.resizable());
+        assertTrue(window.minWidth() < window.width());
+        assertTrue(window.minHeight() < window.height());
+    }
+
     @Test void sliderValuesAreCheckedBeforeWritingTheDraft() {
         var min = new BigDecimal("5");
         var max = new BigDecimal("300");
