@@ -78,11 +78,12 @@ public final class ClientRuntime {
         }
         while (FORCE.consumeClick()) handleTransition(minecraft, ACTIVITY.forceToggle());
         while (SETTINGS.consumeClick()) {
+            if (IdleOptions.isSettings(minecraft.screen)) continue;
             if (ACTIVITY.mode() == ActivityState.Mode.ACTIVE) ACTIVITY.suspend();
-            minecraft.setScreen(new IdleSettingsScreen(minecraft.screen));
+            minecraft.setScreen(IdleOptions.create(minecraft.screen));
         }
 
-        boolean settings = minecraft.screen instanceof IdleSettingsView;
+        boolean settings = IdleOptions.isSettings(minecraft.screen);
         if (ACTIVITY.mode() == ActivityState.Mode.SUSPENDED && !settings) ACTIVITY.resume();
         if (settings && ACTIVITY.mode() == ActivityState.Mode.ACTIVE) ACTIVITY.suspend();
         boolean chat = minecraft.screen instanceof ChatScreen;
@@ -193,7 +194,7 @@ public final class ClientRuntime {
     }
 
     private static void activity(Minecraft minecraft) {
-        if (minecraft.screen instanceof IdleSettingsView && ACTIVITY.mode() == ActivityState.Mode.SUSPENDED) return;
+        if (IdleOptions.isSettings(minecraft.screen) && ACTIVITY.mode() == ActivityState.Mode.SUSPENDED) return;
         handleTransition(minecraft, ACTIVITY.activity());
     }
     private static void updateCountdownWarning(Minecraft minecraft) {

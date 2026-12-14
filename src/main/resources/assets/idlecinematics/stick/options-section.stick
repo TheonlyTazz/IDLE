@@ -1,0 +1,42 @@
+{% extends 'idlecinematics:options-shell' %}
+{% block heading %}
+    <panel class="masthead">
+        <text class="title">{{ heading }}</text>
+        {% if not history %}
+            <text class="hint" text-key="idlecinematics.stick.draft" wrap="true" max-lines="2">Changes are saved from the main menu.</text>
+        {% endif %}
+    </panel>
+{% endblock %}
+{% block controls %}
+    {% if history %}
+        {% if sessions is empty %}
+            <text class="inset" text-key="idlecinematics.history.empty" wrap="true" max-lines="3">No sessions yet.</text>
+        {% else %}
+            {% for session in sessions %}
+                <text class="inset">{{ session }}</text>
+            {% endfor %}
+        {% endif %}
+    {% else %}
+        {% for option in options %}
+            <row class="option">
+                <text class="field-label" wrap="true" max-lines="2">{{ option.label }}</text>
+                {% if option.number %}
+                    <button class="step" key="{{ option.id ~ '-lower' }}" action="change" arg="{{ option.decrease }}"
+                            label="{{ option.lowerLabel }}" disabled="{{ not option.down }}">−</button>
+                    <text class="number">{{ option.value }}</text>
+                    <button class="step" key="{{ option.id ~ '-raise' }}" action="change" arg="{{ option.increase }}"
+                            label="{{ option.raiseLabel }}" disabled="{{ not option.up }}">+</button>
+                {% else %}
+                    <button class="choice" key="{{ option.id }}" action="change" arg="{{ option.id }}"
+                            label="{{ option.valueLabel }}" checked="{{ option.checked }}">{{ option.value }}</button>
+                {% endif %}
+            </row>
+        {% endfor %}
+    {% endif %}
+{% endblock %}
+{% block footer %}
+    {% if not history %}
+        <button key="reset" action="reset" text-key="idlecinematics.stick.reset_section">Reset section</button>
+    {% endif %}
+    <button key="back" class="primary" action="back" text-key="idlecinematics.stick.back">Back to options</button>
+{% endblock %}

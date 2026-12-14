@@ -135,10 +135,25 @@ configurations {
     runtimeClasspath.extendsFrom localRuntime
 }
 
+// Save the private, standalone developer JAR here to enable the experimental screen.
+def stickJar = file('libs/stick-0.1.0-alpha.79.jar')
+def withStick = stickJar.isFile()
+sourceSets.main.java.srcDir(withStick ? 'src/stick/java' : 'src/vanilla/java')
+if (withStick) {
+    sourceSets.test.java.srcDir('src/stickTest/java')
+} else {
+    logger.lifecycle('STICK developer JAR absent: building with the original options menu.')
+}
+
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    if (withStick) {
+        compileOnly files(stickJar)
+        localRuntime files(stickJar)
+        testImplementation files(stickJar)
+    }
     compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

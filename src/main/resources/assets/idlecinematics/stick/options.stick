@@ -1,0 +1,23 @@
+{% extends 'idlecinematics:options-shell' %}
+{% block heading %}
+    <row class="masthead">
+        <item-icon key="clock" item="minecraft:clock" />
+        <panel class="heading-copy">
+            <text class="title" text-key="idlecinematics.stick.heading">Idle Cinematics</text>
+            <text class="hint" text-key="idlecinematics.stick.caption" wrap="true" max-lines="2">Camera, scenes and AFK settings</text>
+        </panel>
+    </row>
+{% endblock %}
+{% block controls %}
+    {% for section in sections %}
+        <row class="option">
+            <button key="{{ section.id }}" action="section" arg="{{ section.id }}" help="{{ section.hint }}">{{ section.title }}</button>
+            <text class="hint" wrap="true" max-lines="2">{{ section.hint }}</text>
+        </row>
+    {% endfor %}
+{% endblock %}
+{% block footer %}
+    <button key="reset" action="reset" text-key="idlecinematics.settings.reset_all">Reset all</button>
+    <button key="cancel" action="cancel" text-key="gui.cancel">Cancel</button>
+    <button key="save" action="save" class="primary" text-key="idlecinematics.stick.apply">Apply and close</button>
+{% endblock %}

@@ -1,0 +1,7 @@
+<panel class="idle-options">
+    {% block heading %}{% endblock %}
+    {% block controls %}{% endblock %}
+    <row class="footer">
+        {% block footer %}{% endblock %}
+    </row>
+</panel>

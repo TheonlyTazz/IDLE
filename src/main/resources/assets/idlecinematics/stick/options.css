@@ -1,0 +1,33 @@
+.idle-options {
+    padding: 5px;
+    gap: 3px;
+    background-color: #c6c6c6;
+    color: #242424;
+}
+.idle-options text, .idle-options button { color: #242424; text-shadow: none; }
+.idle-options .masthead { padding: 5px; gap: 3px; background-color: #d7d0bc; border: 1px solid #827a68; }
+.idle-options .heading-copy { gap: 1px; }
+.idle-options .title { color: #332c20; }
+.idle-options .hint { color: #4a4337; }
+.idle-options item-icon { width: 20px; height: 20px; }
+.idle-options .option { gap: 4px; padding: 1px 3px; background-color: #d4d4d4; }
+.idle-options .inset { padding: 4px; background-color: #d4d4d4; }
+.idle-options button { height: 16px; background-color: #e5e5e5; border: 1px solid #6b6b6b; }
+.idle-options button:hover { background-color: #f7f1e0; }
+.idle-options button:checked, .idle-options button.primary { background-color: #c1d0a6; }
+.idle-options button.danger { background-color: #dab7a8; }
+.idle-options button:focus, .idle-options text-field:focus { border-color: #38664b; }
+.idle-options button:disabled { background-color: #bababa; color: #575757; }
+.idle-options .number { width: 52px; }
+.idle-options .step { width: 24px; }
+.idle-options .choice { width: 99px; }
+.idle-options .scene-toggle { width: 39px; }
+.idle-options .group { background-color: #dfd6bf; }
+.idle-options .pager { gap: 4px; }
+.idle-options .pager button { width: 27px; }
+.idle-options .footer { gap: 4px; padding: 3px 0 0; }
+.idle-options text-field {
+    height: 18px; color: #ffffff; placeholder-color: #d0d0d0; background-color: #383836;
+    border: 1px solid #54514a;
+}
+.idle-options scroll-list { height: 104px; gap: 3px; }

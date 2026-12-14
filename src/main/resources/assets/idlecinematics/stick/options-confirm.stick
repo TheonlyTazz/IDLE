@@ -1,0 +1,11 @@
+{% extends 'idlecinematics:options-shell' %}
+{% block heading %}
+    <panel class="masthead">
+        <text class="title" wrap="true" max-lines="2">{{ heading }}</text>
+        <text class="hint" wrap="true" max-lines="4">{{ message }}</text>
+    </panel>
+{% endblock %}
+{% block footer %}
+    <button key="cancel" action="cancel" text-key="gui.cancel">Cancel</button>
+    <button class="danger" key="reset" action="reset" text-key="idlecinematics.stick.confirm_reset">Reset draft</button>
+{% endblock %}

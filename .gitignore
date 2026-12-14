@@ -40,3 +40,4 @@ afk-cinematics-*.jar
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+/libs/

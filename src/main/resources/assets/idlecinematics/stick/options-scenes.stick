@@ -1,0 +1,38 @@
+{% extends 'idlecinematics:options-shell' %}
+{% block heading %}
+    <panel class="masthead">
+        <text class="title" text-key="idlecinematics.settings.scene_selection">Select scenes</text>
+        <text-field key="search" model="query" value="{{ query }}" max-length="64"
+                    label="Search scenes" placeholder="Search scenes" label-key="idlecinematics.settings.scene_search" placeholder-key="idlecinematics.settings.scene_search" />
+    </panel>
+{% endblock %}
+{% block controls %}
+    <row class="pager">
+        <button key="previous" action="previous" disabled="{{ not previous }}" label="Previous page" label-key="idlecinematics.stick.previous">‹</button>
+        <text>{{ page }}</text>
+        <button key="next" action="next" disabled="{{ not next }}" label="Next page" label-key="idlecinematics.stick.next">›</button>
+    </row>
+    {% if rows is empty %}
+        <text class="inset" text-key="idlecinematics.stick.no_scenes">No matching scenes.</text>
+    {% else %}
+        <scroll-list key="scene-list" scrollbar="true">
+            {% for group in groups %}
+                <button class="group" key="{{ 'group-' ~ group.id }}" action="group" arg="{{ group.id }}"
+                        checked="{{ group.checked }}" label="{{ group.caption }}">{{ group.caption }}</button>
+                {% for scene in rows %}
+                    {% if scene.group == group.label %}
+                        <row class="option scene">
+                            <text wrap="true" max-lines="2">{{ scene.title }}</text>
+                            <button class="scene-toggle" key="{{ 'scene-' ~ scene.id }}" action="toggle" arg="{{ scene.id }}"
+                                    checked="{{ scene.checked }}" label="{{ scene.title }}" text-key="{{ scene.checked ? 'options.on' : 'options.off' }}">Enabled</button>
+                        </row>
+                    {% endif %}
+                {% endfor %}
+            {% endfor %}
+        </scroll-list>
+    {% endif %}
+{% endblock %}
+{% block footer %}
+    <button key="reset" action="reset" text-key="idlecinematics.stick.reset_section">Reset section</button>
+    <button key="back" class="primary" action="back" text-key="idlecinematics.stick.back">Back to options</button>
+{% endblock %}

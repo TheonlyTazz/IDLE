@@ -39,7 +39,7 @@ public final class SceneSelectionScreen extends Screen implements IdleSettingsVi
     }
 
     @Override protected void init() {
-        migrateLegacyPoolChoices();
+        migrateLegacyPoolChoices(draft);
         presetEntries.clear();
         categoryToggles.clear();
         int searchWidth = Math.min(340, width - 32);
@@ -73,7 +73,7 @@ public final class SceneSelectionScreen extends Screen implements IdleSettingsVi
 
     @Override public void onClose() { minecraft.setScreen(parent); }
 
-    private void migrateLegacyPoolChoices() {
+    static void migrateLegacyPoolChoices(ClientSettingsDraft draft) {
         boolean legacyEntitiesEnabled = draft.includeEntities;
         for (CinematicPreset preset : ShotRegistry.active().presets()) {
             if (!draft.legacyPoolEnabled(preset.pool())) draft.setSceneEnabled(preset.id().toString(), false);
@@ -208,13 +208,13 @@ public final class SceneSelectionScreen extends Screen implements IdleSettingsVi
         @Override public List<? extends NarratableEntry> narratables() { return List.of(toggle); }
     }
 
-    private static Component sceneName(CinematicPreset preset) {
+    static Component sceneName(CinematicPreset preset) {
         String name = titleCase(preset.id().path());
         if (!preset.id().namespace().equals("idlecinematics")) name += " (" + preset.id().namespace() + ')';
         return Component.literal(name);
     }
 
-    private static boolean matchesSearch(CinematicPreset preset, String pool, String query) {
+    static boolean matchesSearch(CinematicPreset preset, String pool, String query) {
         String normalized = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         if (normalized.isEmpty()) return true;
         return preset.id().toString().toLowerCase(Locale.ROOT).contains(normalized)
@@ -222,14 +222,14 @@ public final class SceneSelectionScreen extends Screen implements IdleSettingsVi
                 || titleCase(pool).toLowerCase(Locale.ROOT).contains(normalized);
     }
 
-    private static String sceneGroup(String pool) {
+    static String sceneGroup(String pool) {
         return switch (pool) {
             case "sunrise", "day", "sunset", "night" -> "celestial";
             default -> pool;
         };
     }
 
-    private static String titleCase(String value) {
+    static String titleCase(String value) {
         StringBuilder result = new StringBuilder();
         for (String word : value.split("_")) {
             if (!result.isEmpty()) result.append(' ');

@@ -1,7 +1,7 @@
 package dev.theonlytazz.idlecinematics;
 
 import dev.theonlytazz.idlecinematics.config.ClientConfig;
-import dev.theonlytazz.idlecinematics.client.IdleSettingsScreen;
+import dev.theonlytazz.idlecinematics.client.IdleOptions;
 import dev.theonlytazz.idlecinematics.api.CinematicPresets;
 import dev.theonlytazz.idlecinematics.api.CinematicLandmarks;
 import dev.theonlytazz.idlecinematics.client.profile.TemporaryClientProfile;
@@ -18,7 +18,7 @@ public final class IdleCinematics {
 
     public IdleCinematics(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
-        IConfigScreenFactory configScreenFactory = (modContainer, parent) -> new IdleSettingsScreen(parent);
+        IConfigScreenFactory configScreenFactory = (modContainer, parent) -> IdleOptions.create(parent);
         container.registerExtensionPoint(IConfigScreenFactory.class, configScreenFactory);
         CinematicPresets.bootstrap();
         CinematicLandmarks.bootstrap();
