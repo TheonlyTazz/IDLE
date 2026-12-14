@@ -1,6 +1,6 @@
 .idle-options {
     padding: 5px;
-    gap: 3px;
+    gap: 2px;
     background-color: #c6c6c6;
     color: #242424;
 }
@@ -18,8 +18,8 @@
 .idle-options button.danger { background-color: #dab7a8; }
 .idle-options button:focus, .idle-options text-field:focus { border-color: #38664b; }
 .idle-options button:disabled { background-color: #bababa; color: #575757; }
-.idle-options .number { width: 52px; }
-.idle-options .step { width: 24px; }
+.idle-options range-field { height: 22px; background-color: #e0e1d8; color: #232a20; border: 1px solid #9b9e91; }
+.idle-options range-field:focus { border-color: #527b53; }
 .idle-options .choice { width: 99px; }
 .idle-options .scene-toggle { width: 39px; }
 .idle-options .group { background-color: #dfd6bf; }

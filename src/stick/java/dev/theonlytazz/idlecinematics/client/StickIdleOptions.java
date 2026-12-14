@@ -10,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -21,7 +23,7 @@ final class StickIdleOptions {
     private static final String NS = "idlecinematics:";
     private static final int PAGE_SIZE = 8;
     private static final StickUi.WindowOptions WINDOW = new StickUi.WindowOptions(
-            306, 218, 210, 124, false, false, StickUi.WindowTheme.INVENTORY);
+            306, 236, 210, 124, false, false, StickUi.WindowTheme.INVENTORY);
     private final Screen parent;
     private final ClientSettingsDraft draft = ClientSettingsDraft.snapshot();
     private Screen hub;
@@ -108,17 +110,27 @@ final class StickIdleOptions {
         }
     }
 
-    private record Option(String key, Supplier<String> value, BooleanSupplier checked, boolean number,
-                          BooleanSupplier down, BooleanSupplier up, IntConsumer change) {
+    private record Numeric(DoubleSupplier value, BigDecimal min, BigDecimal max, BigDecimal step,
+                           DoubleConsumer setter, String suffix) {
+        void write(String raw) {
+            double accepted = exactRangeValue(raw, min, max, step);
+            setter.accept(accepted);
+        }
+
+        Map<String, String> view() {
+            return Map.of("min", min.toPlainString(), "max", max.toPlainString(), "step", step.toPlainString(),
+                    "value", BigDecimal.valueOf(value.getAsDouble()).setScale(6, RoundingMode.HALF_UP)
+                            .stripTrailingZeros().toPlainString(), "suffix", suffix, "help", ui("slider_help"));
+        }
+    }
+
+    private record Option(String key, Supplier<String> value, BooleanSupplier checked, Runnable change,
+                          Numeric numeric) {
         Map<String, ?> view() {
             String name = setting(key), displayed = value.get();
-            return Map.ofEntries(Map.entry("id", key), Map.entry("label", name), Map.entry("value", displayed),
-                    Map.entry("checked", checked.getAsBoolean()), Map.entry("number", number),
-                    Map.entry("down", down.getAsBoolean()), Map.entry("up", up.getAsBoolean()),
-                    Map.entry("decrease", key + ":down"), Map.entry("increase", key + ":up"),
-                    Map.entry("lowerLabel", Component.translatable("idlecinematics.stick.decrease", name).getString()),
-                    Map.entry("raiseLabel", Component.translatable("idlecinematics.stick.increase", name).getString()),
-                    Map.entry("valueLabel", name + ": " + displayed));
+            if (numeric != null) return Map.of("id", key, "label", name, "number", true, "range", numeric.view());
+            return Map.of("id", key, "label", name, "value", displayed,
+                    "checked", checked.getAsBoolean(), "number", false, "valueLabel", name + ": " + displayed);
         }
     }
 
@@ -171,46 +183,47 @@ final class StickIdleOptions {
 
         void toggle(String key, BooleanSupplier getter, Consumer<Boolean> setter) {
             options.put(key, new Option(key, () -> Component.translatable(getter.getAsBoolean()
-                    ? "options.on" : "options.off").getString(), getter, false, () -> false, () -> false,
-                    direction -> setter.accept(!getter.getAsBoolean())));
+                    ? "options.on" : "options.off").getString(), getter, () -> setter.accept(!getter.getAsBoolean()), null));
         }
 
         void slider(String key, DoubleSupplier getter, double min, double max, double step,
                     DoubleConsumer setter, String suffix) {
-            options.put(key, new Option(key,
-                    () -> String.format(Locale.ROOT, step < 1 ? "%.1f%s" : "%.0f%s", getter.getAsDouble(), suffix),
-                    () -> false, true, () -> getter.getAsDouble() > min + 1e-8, () -> getter.getAsDouble() < max - 1e-8,
-                    direction -> setter.accept(adjust(getter.getAsDouble(), min, max, step, direction))));
+            var numeric = new Numeric(getter, BigDecimal.valueOf(min), BigDecimal.valueOf(max),
+                    BigDecimal.valueOf(step), setter, suffix);
+            options.put(key, new Option(key, () -> "", () -> false, null, numeric));
         }
 
         <E extends Enum<E>> void choice(String key, Supplier<E> getter, E[] values, Consumer<E> setter) {
             options.put(key, new Option(key, () -> {
                 String id = getter.get().name().toLowerCase(Locale.ROOT);
                 return key.equals("hud_anchor") ? SceneSelectionScreen.titleCase(id) : tr("idlecinematics." + key + "." + id);
-            }, () -> false, false, () -> false, () -> false,
-                    direction -> setter.accept(values[(getter.get().ordinal() + 1) % values.length])));
+            }, () -> false, () -> setter.accept(values[(getter.get().ordinal() + 1) % values.length]), null));
         }
 
         void change(String arg) {
-            if (arg == null) return;
             var option = options.get(arg);
-            if (option != null && !option.number()) { option.change().accept(1); return; }
-            int split = arg.indexOf(':');
-            if (split <= 0) return;
-            option = options.get(arg.substring(0, split));
-            if (option == null || !option.number()) return;
-            switch (arg.substring(split + 1)) {
-                case "down" -> { if (option.down().getAsBoolean()) option.change().accept(-1); }
-                case "up" -> { if (option.up().getAsBoolean()) option.change().accept(1); }
-            }
+            if (option != null && option.change() != null) option.change().run();
+        }
+
+        Map<String, Consumer<String>> inputs() {
+            Map<String, Consumer<String>> writers = new LinkedHashMap<>();
+            for (var option : options.values())
+                if (option.numeric() != null) writers.put(option.key(), option.numeric()::write);
+            return Map.copyOf(writers);
         }
     }
 
-    // Package-visible so declared numeric behavior can be tested independently of the renderer.
-    static double adjust(double value, double min, double max, double step, int direction) {
-        double index = (value - min) / step;
-        double next = direction > 0 ? Math.floor(index + 1e-8) + 1 : Math.ceil(index - 1e-8) - 1;
-        return Math.clamp(min + next * step, min, max);
+    private static final java.util.regex.Pattern DECIMAL = java.util.regex.Pattern.compile("-?[0-9]{1,9}(?:\\.[0-9]{1,6})?");
+
+    // Validate at the draft boundary independently of the client widget.
+    static double exactRangeValue(String raw, BigDecimal min, BigDecimal max, BigDecimal step) {
+        if (raw == null || raw.length() > 17 || !DECIMAL.matcher(raw).matches())
+            throw new IllegalArgumentException("Invalid slider value");
+        var value = new BigDecimal(raw);
+        if (value.compareTo(min) < 0 || value.compareTo(max) > 0
+                || value.subtract(min).remainder(step).signum() != 0)
+            throw new IllegalArgumentException("Slider value is outside the configured steps");
+        return value.doubleValue();
     }
 
     private void openSection(SettingsSection section) {
@@ -226,7 +239,7 @@ final class StickIdleOptions {
         var page = screen("options-section", "idlecinematics.settings.title", hub, () -> Map.of(
                 "heading", section.title().getString(), "history", history, "sessions", sessions,
                 "options", controls.options.values().stream().map(Option::view).toList()),
-                Map.of(), Map.of("change", controls::change, "reset", arg -> {
+                controls.inputs(), Map.of("change", controls::change, "reset", arg -> {
                     if (!history) confirm(section, client().screen);
                 }, "back", arg -> client().setScreen(hub)));
         client().setScreen(page);

@@ -19,14 +19,12 @@
     {% else %}
         {% for option in options %}
             <row class="option">
-                <text class="field-label" wrap="true" max-lines="2">{{ option.label }}</text>
                 {% if option.number %}
-                    <button class="step" key="{{ option.id ~ '-lower' }}" action="change" arg="{{ option.decrease }}"
-                            label="{{ option.lowerLabel }}" disabled="{{ not option.down }}">−</button>
-                    <text class="number">{{ option.value }}</text>
-                    <button class="step" key="{{ option.id ~ '-raise' }}" action="change" arg="{{ option.increase }}"
-                            label="{{ option.raiseLabel }}" disabled="{{ not option.up }}">+</button>
+                    <range-field key="{{ option.id }}" model="{{ option.id }}" label="{{ option.label }}"
+                        min="{{ option.range.min }}" max="{{ option.range.max }}" step="{{ option.range.step }}"
+                        value="{{ option.range.value }}" suffix="{{ option.range.suffix }}" help="{{ option.range.help }}" />
                 {% else %}
+                    <text class="field-label" wrap="true" max-lines="2">{{ option.label }}</text>
                     <button class="choice" key="{{ option.id }}" action="change" arg="{{ option.id }}"
                             label="{{ option.valueLabel }}" checked="{{ option.checked }}">{{ option.value }}</button>
                 {% endif %}

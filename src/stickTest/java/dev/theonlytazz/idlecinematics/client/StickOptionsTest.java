@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -18,13 +19,18 @@ import static org.junit.jupiter.api.Assertions.*;
 final class StickOptionsTest {
     private static final Path ASSETS = Path.of("src/main/resources/assets");
 
-    @Test void boundedStepsHandlePersistedOffGridValuesAndEdges() {
-        assertEquals(55, StickIdleOptions.adjust(52.5, 0, 100, 5, 1));
-        assertEquals(50, StickIdleOptions.adjust(52.5, 0, 100, 5, -1));
-        assertEquals(61, StickIdleOptions.adjust(60, 5, 300, 1, 1));
-        assertEquals(0.7, StickIdleOptions.adjust(0.6, 0.6, 1.6, 0.1, 1), 1e-8);
-        assertEquals(0.6, StickIdleOptions.adjust(0.6, 0.6, 1.6, 0.1, -1), 1e-8);
-        assertEquals(260, StickIdleOptions.adjust(260, 10, 260, 5, 1));
+    @Test void sliderValuesAreCheckedBeforeWritingTheDraft() {
+        var min = new BigDecimal("5");
+        var max = new BigDecimal("300");
+        var step = BigDecimal.ONE;
+        assertEquals(5, StickIdleOptions.exactRangeValue("5", min, max, step));
+        assertEquals(27, StickIdleOptions.exactRangeValue("27", min, max, step));
+        assertEquals(300, StickIdleOptions.exactRangeValue("300", min, max, step));
+        assertThrows(IllegalArgumentException.class, () -> StickIdleOptions.exactRangeValue("301", min, max, step));
+        assertThrows(IllegalArgumentException.class, () -> StickIdleOptions.exactRangeValue("27.5", min, max, step));
+        assertThrows(IllegalArgumentException.class, () -> StickIdleOptions.exactRangeValue("NaN", min, max, step));
+        assertEquals(1.1, StickIdleOptions.exactRangeValue("1.1", new BigDecimal("0.1"),
+                new BigDecimal("4"), new BigDecimal("0.1")));
     }
 
     @Test void packagedTemplatesAndStylesLint() throws IOException {
@@ -34,13 +40,11 @@ final class StickOptionsTest {
     @Test void requiredActionsAndModelsResolveAcrossSampleScreens() {
         check("options", "section reset cancel save", Set.of(), sample("home", Map.of(
                 "sections", List.of(Map.of("id", "GENERAL", "title", "General", "hint", "Timer")))));
-        var number = Map.ofEntries(Map.entry("id", "timeout"), Map.entry("label", "Idle timeout"),
-                Map.entry("value", "60s"), Map.entry("number", true), Map.entry("down", true), Map.entry("up", true),
-                Map.entry("decrease", "timeout:down"), Map.entry("increase", "timeout:up"),
-                Map.entry("lowerLabel", "Decrease timeout"), Map.entry("raiseLabel", "Increase timeout"));
+        var number = Map.of("id", "timeout", "label", "Idle timeout", "number", true, "range",
+                Map.of("min", "5", "max", "300", "step", "1", "value", "25", "suffix", "s", "help", "Drag"));
         var toggle = Map.of("id", "enabled", "label", "Enabled", "value", "On", "number", false,
                 "checked", true, "valueLabel", "Enabled: On");
-        check("options-section", "change reset back", Set.of(),
+        check("options-section", "change reset back", Set.of("timeout"),
                 sample("controls", Map.of("heading", "General", "history", false, "options", List.of(number, toggle))),
                 sample("history-empty", Map.of("heading", "History", "history", true, "sessions", List.of())),
                 sample("history-full", Map.of("heading", "History", "history", true, "sessions", List.of("Today · 00:01:00"))));

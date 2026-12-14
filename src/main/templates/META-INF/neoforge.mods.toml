@@ -97,6 +97,6 @@ config="${mod_id}.mixins.json"
 [[dependencies.${mod_id}]]
     modId="stick"
     type="optional"
-    versionRange="[0.1.0-alpha.79,0.2)"
+    versionRange="[0.1.0-alpha.80,0.2)"
     ordering="AFTER"
     side="CLIENT"

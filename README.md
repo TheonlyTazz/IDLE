@@ -43,8 +43,8 @@ The `.env` file is ignored. Each release also requires a matching file under `me
 This branch uses Java 25 and NeoForge 26.1.2.130. It doesn't alter the camera, the
 client config schema, or multiplayer requirements.
 
-1. For the integration build, put the separately supplied STICK Alpha.79 development
-   JAR at `libs/stick-0.1.0-alpha.79.jar`, then run `./gradlew clean build`.
+1. For the integration build, put the separately supplied STICK Alpha.80 development
+   JAR at `libs/stick-0.1.0-alpha.80.jar`, then run `./gradlew clean build`.
    No STICK classes or binaries are bundled in IDLE. A checkout without that JAR
    still builds the original menu, which is also the runtime fallback if STICK is
    not installed.
@@ -56,8 +56,8 @@ client config schema, or multiplayer requirements.
    including matches hidden by search. Pause over or focus a category for its hint.
 4. **Back to options** keeps your draft; **Apply & close** saves it. **Cancel** or
    **Esc** on the main menu discards the draft. Resets require confirmation and
-   change only the draft until you apply. Numeric settings use keyboard-accessible
-   step buttons on this branch.
+   change only the draft until you apply. Drag any numeric slider, or focus it and use Left/Right for one step.
+   Home and End go to the ends of the range.
 
 `src/main/resources/assets/idlecinematics/stick` contains the shared layout,
 views, and stylesheet. `src/stick` has the explicit Java bindings.

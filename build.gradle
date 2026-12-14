@@ -136,7 +136,7 @@ configurations {
 }
 
 // Save the private, standalone developer JAR here to enable the experimental screen.
-def stickJar = file('libs/stick-0.1.0-alpha.79.jar')
+def stickJar = file('libs/stick-0.1.0-alpha.80.jar')
 def withStick = stickJar.isFile()
 sourceSets.main.java.srcDir(withStick ? 'src/stick/java' : 'src/vanilla/java')
 if (withStick) {
